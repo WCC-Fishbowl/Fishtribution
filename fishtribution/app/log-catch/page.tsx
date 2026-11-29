@@ -8,6 +8,7 @@ import {
 } from '@heroicons/react/24/solid';
 
 import { useRouter } from 'next/navigation';
+import { useEffect, useState, useRef } from 'react';
 
 import Button from "../../components/Button"
 import TextArea from "../../components/TextArea"
@@ -15,8 +16,50 @@ import DropdownSelect from "../../components/DropdownSelect"
 import DateTimeSelect from "../../components/DateTimeSelect"
 import CatchPhotoScroller from "../../components/CatchPhotoScroller"
 
+type LoadStatus = 'loading' | 'ready' | 'error'
+
 export default function LogCatchPage() {
     const router = useRouter();
+    const workerRef = useRef<Worker | null>(null);
+    const nextId = useRef(0);
+    const [modelLoadStatus, setModelLoadStatus] = useState<LoadStatus>('loading');
+    const [file, setFile] = useState<File | null>(null);
+    const [running, setRunning] = useState(false);
+    const [result, setResult] = useState<Float32Array | null>(null);
+
+
+
+    useEffect(() => {
+        const worker = new Worker(
+        new URL('./litert.worker.ts', import.meta.url),
+        {type: 'module'});
+        workerRef.current = worker;
+
+        worker.onmessage = (e) => {
+        const msg = e.data;
+        if (msg.type === 'ready') setModelLoadStatus('ready');
+        else if (msg.type === 'result') { setResult(msg.output); setRunning(false); }
+        else if (msg.type === 'error') {
+            console.error(msg.message);
+            setModelLoadStatus((s) => (s === 'loading' ? 'error' : s));
+            setRunning(false);
+        }
+        };
+
+        worker.postMessage({ type: 'init', modelUrl: '/models/best_int8.tflite' });
+
+        return () => worker.terminate();
+    }, []);
+
+    async function handleRun() {
+    if (!file || !workerRef.current) return;
+        setRunning(true);
+        const bitmap = await createImageBitmap(file); // decoded off the main-thread render path
+        workerRef.current.postMessage(
+        { type: 'run', id: nextId.current++, bitmap },
+        [bitmap] // transfer ownership, no copy
+        );
+    }
 
     return <div className="flex flex-col overflow-y-scroll pt-4 pb-8 px-12 font-sans">
         <h1 className="flex justify-center font-title text-3xl font-medium">
@@ -48,8 +91,9 @@ export default function LogCatchPage() {
         <Button fullWidth
             size="lg"
             className="mb-2"
-            onClick={() => router.push("/identify")}
-        >Unknown</Button>
+            onClick={handleRun}
+            disabled={modelLoadStatus !== 'ready' || running}
+        >{running ? 'Identifying' : 'Identify'}</Button>
         <div className="grid grid-cols-2 gap-4">
             <div>
                 <h3 className="font-title text font-medium">
