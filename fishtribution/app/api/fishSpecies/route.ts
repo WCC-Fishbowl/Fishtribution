@@ -15,6 +15,8 @@ export async function GET() {
         common_name,
         scientific_name
       FROM fish_taxa
+      WHERE regexp_replace(lower(coalesce(common_name, '')), '[^a-z0-9]', '', 'g') <> 'deletedfish'
+        AND regexp_replace(lower(coalesce(scientific_name, '')), '[^a-z0-9]', '', 'g') <> 'deletedfish'
       ORDER BY common_name ASC
       LIMIT 1000
     `;

@@ -41,6 +41,7 @@ export default function FishCatchMap({
   const [status, setStatus] = useState("");
   const [loadingSpecies, setLoadingSpecies] = useState(true);
   const [searching, setSearching] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
 
   const token = accessToken || process.env.NEXT_PUBLIC_MAPBOX_TOKEN;
   const longitude = initialCenter[0];
@@ -78,6 +79,8 @@ export default function FishCatchMap({
       style: "mapbox://styles/mapbox/outdoors-v12",
     });
     mapRef.current = map;
+    const mapSizeObserver = new ResizeObserver(() => map.resize());
+    mapSizeObserver.observe(mapContainerRef.current);
     map.addControl(new mapboxgl.NavigationControl(), "top-right");
 
     map.on("load", () => {
@@ -105,13 +108,16 @@ export default function FishCatchMap({
       map.on("mouseleave", "fish", () => { map.getCanvas().style.cursor = ""; });
       map.on("click", "fish", event => {
         const feature = event.features?.[0];
-        if (!feature || !event.lngLat) return;
+        if (!feature || feature.geometry.type !== "Point") return;
+        const [featureLongitude, featureLatitude] = feature.geometry.coordinates;
+        if (!Number.isFinite(featureLongitude) || !Number.isFinite(featureLatitude)) return;
+        const anchoredLongitude = featureLongitude + 360 * Math.round((event.lngLat.lng - featureLongitude) / 360);
         const id = String(feature.properties?.taxon_id ?? "");
         const name = speciesRef.current.get(id) || "Fish catch";
         const date = String(feature.properties?.caught_at_local ?? "");
         const message = date ? `${name}\nCaught: ${date} (Michigan time)` : name;
         new mapboxgl.Popup({ closeButton: true })
-          .setLngLat(event.lngLat)
+          .setLngLat([anchoredLongitude, featureLatitude])
           .setText(message)
           .addTo(map);
       });
@@ -119,6 +125,7 @@ export default function FishCatchMap({
     });
 
     return () => {
+      mapSizeObserver.disconnect();
       mapRef.current = null;
       map.remove();
     };
@@ -203,7 +210,13 @@ export default function FishCatchMap({
     <div className="relative h-screen min-h-[520px] w-full" style={{ position: "relative", height: "75vh", minHeight: 500, width: "100%" }} >
       <div ref={mapContainerRef} className="absolute inset-0" aria-label="Map of fish catches" style={{ position: "absolute", top: 0, left: 0, height: "75vh", minHeight: 500, width: "100%" }} />
       <section className="absolute left-3 top-3 z-10 max-h-[calc(100vh-1.5rem)] w-[min(22rem,calc(100vw-1.5rem))] overflow-y-auto rounded-xl border border-slate-200 bg-white p-4 text-slate-900 shadow-xl">
-        <h2 className="mb-3 text-lg font-semibold">Explore fish catches</h2>
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-lg font-semibold">Filter catches</h2>
+          <button type="button" aria-expanded={filtersOpen} aria-controls="fish-map-filter-panel" onClick={() => setFiltersOpen(open => !open)} className="rounded-md border border-slate-300 px-2 py-1 text-xs font-medium">
+            {filtersOpen ? "Hide filters" : "Show filters"}
+          </button>
+        </div>
+        {filtersOpen && <div id="fish-map-filter-panel" className="mt-3">
         <form className="mb-4 flex gap-2" onSubmit={searchLocation}>
           <label className="sr-only" htmlFor="fish-map-place">Search a place</label>
           <input
@@ -252,6 +265,7 @@ export default function FishCatchMap({
             <button type="button" onClick={resetFilters} className="rounded-md border border-slate-300 px-3 py-2 text-sm font-medium">Clear</button>
           </div>
         </div>
+        </div>}
         {status && <p className="mt-3 text-xs text-slate-700" role="status">{status}</p>}
         {!token && <p className="mt-3 text-xs text-red-700">NEXT_PUBLIC_MAPBOX_TOKEN is missing.</p>}
       </section>

@@ -87,6 +87,11 @@ export async function GET(
     return Response.json({ error: "Unsupported filter parameter" }, { status: 400 });
   }
 
+  const scalarFilters = ["dateStart", "dateEnd", "timeStart", "timeEnd"];
+  if (scalarFilters.some(key => params.getAll(key).length > 1)) {
+    return Response.json({ error: "Duplicate filter parameter" }, { status: 400 });
+  }
+
   const parsed = querySchema.safeParse({
     taxon: params.getAll("taxon"),
     dateStart: params.get("dateStart") ?? undefined,
@@ -124,15 +129,15 @@ export async function GET(
     if (softDeleteEnabled) conditions.push("c.deleted_at IS NULL");
     if (filters.taxon.length > 0) {
       values.push(filters.taxon.join(","));
-      conditions.push(`c.taxon_id::text = ANY(string_to_array($${values.length}::text, ','))`);
+      conditions.push(`c.taxon_id = ANY(string_to_array($${values.length}::text, ',')::uuid[])`);
     }
     if (filters.dateStart) {
       values.push(filters.dateStart);
-      conditions.push(`(c.caught_at AT TIME ZONE 'America/Detroit')::date >= $${values.length}::date`);
+      conditions.push(`c.caught_at >= ($${values.length}::date::timestamp AT TIME ZONE 'America/Detroit')`);
     }
     if (filters.dateEnd) {
       values.push(filters.dateEnd);
-      conditions.push(`(c.caught_at AT TIME ZONE 'America/Detroit')::date <= $${values.length}::date`);
+      conditions.push(`c.caught_at < (($${values.length}::date + 1)::timestamp AT TIME ZONE 'America/Detroit')`);
     }
     if (filters.timeStart && filters.timeEnd) {
       values.push(filters.timeStart, filters.timeEnd);
