@@ -4,7 +4,7 @@ import { ArrowLeftIcon } from '@heroicons/react/24/outline';
 
 import { useRouter } from 'next/navigation';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import Button from "../../components/Button";
 import TextArea from "../../components/TextArea";
@@ -25,6 +25,8 @@ type LogCatchClientProps = {
     user_id: string | null;
 }
 
+type LoadStatus = 'loading' | 'ready' | 'error'
+
 export default function LogCatchClient({ user_id }: LogCatchClientProps) {
     const router = useRouter();
 
@@ -41,6 +43,45 @@ export default function LogCatchClient({ user_id }: LogCatchClientProps) {
     const [submissionErrMsg, setSubmissionErrMsg] = useState<string | null>(null);
     const [taxonErr, setTaxonErr] = useState<boolean>(false);
     const [caughtAtErr, setCaughtAtErr] = useState<boolean>(false);
+    
+    const workerRef = useRef<Worker | null>(null);
+    const nextId = useRef(0);
+    const [modelLoadStatus, setModelLoadStatus] = useState<LoadStatus>('loading');
+    const [file, setFile] = useState<File | null>(null);
+    const [running, setRunning] = useState(false);
+    const [result, setResult] = useState<Float32Array | null>(null);
+
+    useEffect(() => {
+        const worker = new Worker(
+        new URL('./litert.worker.ts', import.meta.url),
+        {type: 'module'});
+        workerRef.current = worker;
+
+        worker.onmessage = (e) => {
+        const msg = e.data;
+        if (msg.type === 'ready') setModelLoadStatus('ready');
+        else if (msg.type === 'result') { setResult(msg.output); setRunning(false); }
+        else if (msg.type === 'error') {
+            console.error(msg.message);
+            setModelLoadStatus((s) => (s === 'loading' ? 'error' : s));
+            setRunning(false);
+        }
+        };
+
+        worker.postMessage({ type: 'init', modelUrl: '/models/best_int8.tflite' });
+
+        return () => worker.terminate();
+    }, []);
+
+    async function handleRun() {
+    if (!file || !workerRef.current) return;
+        setRunning(true);
+        const bitmap = await createImageBitmap(file); // decoded off the main-thread render path
+        workerRef.current.postMessage(
+        { type: 'run', id: nextId.current++, bitmap },
+        [bitmap] // transfer ownership, no copy
+        );
+    }
 
     return (
         <div className="flex flex-col pt-6 pb-8 px-6 font-sans">
@@ -93,12 +134,25 @@ export default function LogCatchClient({ user_id }: LogCatchClientProps) {
             <h3 className="font-title text font-medium">
                 Identification
             </h3>
-            <Button fullWidth
-                size="lg"
-                className="mb-2"
-                onClick={() => setTaxonPopoverOpen(true)}
-                isError={taxonErr ? true : false}
-            >{selectedTaxon ? selectedTaxon.scientific_name : "Unknown"}</Button>
+            <div className="flex items-center gap-4">
+                <Button fullWidth
+                    size="lg"
+                    className="mb-2"
+                    onClick={handleRun}
+                    disabled={modelLoadStatus !== 'ready' || running}
+                    isError={taxonErr ? true : false}
+                >
+                    {running ? 'Identifying' : "Identify"}
+                </Button>
+                <Button
+                    size="lg"
+                    className="mb-2"
+                    onClick={() => setTaxonPopoverOpen(true)}
+                >Select</Button>
+            </div>
+            <div>
+                {selectedTaxon ? selectedTaxon.scientific_name : "Unknown"}
+            </div>
             <div className="grid grid-cols-2 gap-4">
                 <div>
                     <h3 className="font-title text font-medium">
