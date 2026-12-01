@@ -16,13 +16,8 @@ export type Profile = {
     description: string | null
     location: string | null
     avatar_url: string | null
+    mostRecentCatch_key: string | null
 }
-
-// Placeholder cards until real data is added
-//
-const cards = [
-    { id: 1, image: '/betta.jpg', label: 'Log Catch History', href: '/log-catch' },
-]
 
 export default function ProfileView({ profile }: { profile: Profile }) {
     const fileInput = useRef<HTMLInputElement>(null)
@@ -33,6 +28,15 @@ export default function ProfileView({ profile }: { profile: Profile }) {
         if (!file) return
         setAvatar(URL.createObjectURL(file)) // preview only; not saved yet
     }
+
+    const cards = [
+        { 
+            id: 1, 
+            image: profile.mostRecentCatch_key ? `api/files/catch_photos/${profile.mostRecentCatch_key}` : '/betta.jpg', 
+            label: 'Catch History', 
+            href: '/catch-history' 
+        },
+    ]
 
     return (
         <div className="mx-auto flex w-full max-w-lg flex-col p-4 pb-24 font-sans">

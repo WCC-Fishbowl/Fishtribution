@@ -1,18 +1,22 @@
 import { auth } from '@/lib/auth/server'
-import { getUserProfile } from '@/lib/db';
+import { getImageKeyForCatch, getMostRecentCatchForUser, getUserProfile } from '@/lib/db';
 import ProfileView, { type Profile } from '@/components/ProfileView'
 
 export default async function ProfilePage() {
   const { data: session, error } = await auth.getSession();
-  const [data] = session ? await getUserProfile(session) : [];
+  const [userData] = session ? await getUserProfile(session) : [];
   
+  const [mrcData] = session ? await getMostRecentCatchForUser(session) : [];
+  const [imgData] = mrcData?.['catch_id'] ? await getImageKeyForCatch(mrcData['catch_id']) : [];
+
   const profileData: Profile = {
-    username: data['username'],
-    email: data['email'],
-    display_name: data['display_name'],
+    username: userData['username'],
+    email: userData['email'],
+    display_name: userData['display_name'],
     description: null,
     location: null,
     avatar_url: null,
+    mostRecentCatch_key: imgData?.['s3_key'],
   }
 
   return <ProfileView profile={profileData} />
