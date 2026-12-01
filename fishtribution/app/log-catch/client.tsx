@@ -195,13 +195,25 @@ export default function LogCatchClient({ user_id }: LogCatchClientProps) {
                 <h3 className="font-title text font-medium">
                     Identification
                 </h3>
-                <Button fullWidth
-                    size="lg"
-                    className="mb-2"
-                    onClick={() => setTaxonPopoverOpen(true)}
-                    isError={taxonErr ? true : false}
-                    type="button"
-                >{selectedTaxon ? selectedTaxon.scientific_name : "Unknown"}</Button>
+                <div className="flex items-center gap-4">
+                    <Button fullWidth
+                        size="lg"
+                        className="mb-2"
+                        onClick={handleRun}
+                        disabled={modelLoadStatus !== 'ready' || running}
+                        isError={taxonErr ? true : false}
+                    >
+                        {running ? 'Identifying' : "Identify"}
+                    </Button>
+                    <Button
+                        size="lg"
+                        className="mb-2"
+                        onClick={() => setTaxonPopoverOpen(true)}
+                    >Select</Button>
+                </div>
+                <div>
+                    {selectedTaxon ? selectedTaxon.scientific_name : "Unknown"}
+                </div>
                 <div className="grid grid-cols-2 gap-4">
                     <div>
                         <h3 className="font-title text font-medium">
