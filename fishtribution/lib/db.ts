@@ -122,7 +122,7 @@ export async function getUserSettings(session: Session) {
 
 export async function getUserProfile(session: Session) {
   const uid = session.user.id;
-  const data = await sql`SELECT display_name, username, email, role, created_at FROM users WHERE user_id = ${uid}`;
+  const data = await sql`SELECT display_name, username, email, description, role, created_at FROM users WHERE user_id = ${uid}`;
 
   return data;
 }

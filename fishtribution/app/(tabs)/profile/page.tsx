@@ -13,7 +13,7 @@ export default async function ProfilePage() {
     username: userData['username'],
     email: userData['email'],
     display_name: userData['display_name'],
-    description: null,
+    description: userData['description'],
     location: null,
     avatar_url: null,
     mostRecentCatch_key: imgData?.['s3_key'],
