@@ -120,6 +120,32 @@ export async function getUserSettings(session: Session) {
   return data;
 }
 
+export async function getUserProfile(session: Session) {
+  const uid = session.user.id;
+  const data = await sql`SELECT display_name, username, email, role, created_at FROM users WHERE user_id = ${uid}`;
+
+  return data;
+}
+
+export async function getOtherUserProfile(userId: string) {
+  const data = await sql`SELECT display_name, role, created_at FROM users WHERE user_id = ${userId}`;
+
+  return data;
+}
+
+export async function getMostRecentCatchForUser(session: Session) {
+  const uid = session.user.id;
+  const data = await sql`
+    SELECT catch_id
+    FROM catches
+    WHERE user_id = ${uid}
+    ORDER BY caught_at DESC
+    LIMIT 1
+  `;
+
+  return data;
+}
+
 export async function getCatchesWithRelations(
   session: Session | null,
   user_loc: Point | null,

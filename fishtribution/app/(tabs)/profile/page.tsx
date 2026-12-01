@@ -1,13 +1,23 @@
+import { auth } from '@/lib/auth/server'
+import { getImageKeyForCatch, getMostRecentCatchForUser, getUserProfile } from '@/lib/db';
 import ProfileView, { type Profile } from '@/components/ProfileView'
 
-// TODO: replace with real data from the database
-const placeholderProfile: Profile = {
-  username: 'xXx_betta_xXx',
-  email: 'username@mail.com',
-  location: 'Anywhere, AYW',
-  avatar_url: null,
-}
+export default async function ProfilePage() {
+  const { data: session, error } = await auth.getSession();
+  const [userData] = session ? await getUserProfile(session) : [];
+  
+  const [mrcData] = session ? await getMostRecentCatchForUser(session) : [];
+  const [imgData] = mrcData?.['catch_id'] ? await getImageKeyForCatch(mrcData['catch_id']) : [];
 
-export default function ProfilePage() {
-  return <ProfileView profile={placeholderProfile} />
+  const profileData: Profile = {
+    username: userData['username'],
+    email: userData['email'],
+    display_name: userData['display_name'],
+    description: null,
+    location: null,
+    avatar_url: null,
+    mostRecentCatch_key: imgData?.['s3_key'],
+  }
+
+  return <ProfileView profile={profileData} />
 }
