@@ -5,12 +5,14 @@ interface CatchRowProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
     catchRecord: CatchWithRelations;
     showUser: boolean;
     imageSide?: 'left' | 'right';
+    isLoading?: boolean;
 }
 
 export default function CatchRow({
     catchRecord,
     showUser = false,
     imageSide = 'left',
+    isLoading = false,
     className = '',
     children,
     ...props
@@ -28,10 +30,7 @@ export default function CatchRow({
             <div className="flex w-32 shrink-0 flex-col gap-1">
                 <img
                     /*src={catchRecord.images.length === 0 ? '/betta.jpg' : catchRecord.images[0]}*/
-                    src={catchRecord.imageKeys.length
-                        ? `/api/files/catch_photos/${encodeURIComponent(catchRecord.imageKeys[0])}`
-                        : "/betta.jpg"
-                    }
+                    src="/betta.jpg"
                     alt={catchRecord.fishTaxon.scientific_name}
                     className={`h-24 w-32 shrink-0 rounded-md object-cover ${imageSide === 'left'
                         ? 'shadow-[inset_5px_4px_4px_0px_rgba(0,0,0,0.25)]'
@@ -41,19 +40,21 @@ export default function CatchRow({
             </div>
             <div className="w-full flex flex-1 flex-col self-stretch">
                 <h3 className="font-title text-xl font-bold leading-none text-slate-700">
-                    {catchRecord.fishTaxon.common_name}
+                    {isLoading ? "Loading..." : catchRecord.fishTaxon.common_name}
                 </h3>
                 <p className="text-[10px] font-bold leading-5 text-slate-700">
-                    {catchRecord.fishTaxon.scientific_name}
+                    {isLoading ? "Loading..." : catchRecord.fishTaxon.scientific_name}
                 </p>
                 <p className="mt-auto text-[8px] leading-5 text-slate-400 truncate">
-                    {`${
-                        catchRecord.catchRecord.caught_at.getMonth() + "/" + catchRecord.catchRecord.caught_at.getDay() + "/" + catchRecord.catchRecord.caught_at.getFullYear()}${showUser
+                    {isLoading
+                        ? "Loading..."
+                        : `${catchRecord.catchRecord.caught_at.getMonth() + "/" + catchRecord.catchRecord.caught_at.getDay() + "/" + catchRecord.catchRecord.caught_at.getFullYear()}${showUser
                             ? " ・ " + (catchRecord.user.display_name
                                 ? catchRecord.user.display_name
                                 : catchRecord.user.username)
                             : ""
-                    }`}
+                        }`
+                    }
                 </p>
             </div>
             {children}
@@ -89,10 +90,7 @@ export function CatchTile({
         <button type="button" className={combinedClasses} {...props}>
             <img
                 /*src={catchRecord.images.length === 0 ? '/betta.jpg' : catchRecord.images[0]}*/
-                src={catchRecord.imageKeys.length
-                    ? `/api/files/catch_photos/${encodeURIComponent(catchRecord.imageKeys[0])}`
-                    : "/betta.jpg"
-                }
+                src="/betta.jpg"
                 alt={catchRecord.fishTaxon.scientific_name}
                 className="h-22 w-full shrink-0 object-cover"
             />

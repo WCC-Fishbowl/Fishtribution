@@ -219,37 +219,19 @@ export async function getCatchesWithRelations(
       WHERE taxon_id = ${catchRecord.taxon_id};
     `;
 
-    const imageKeys = await sql`
-      SELECT s3_key
-      FROM catch_images
-      WHERE catch_id = ${catchRecord.catch_id}
-      ORDER BY image_id;
-    `;
-
     if (!user || !fishTaxon) continue;
 
     results.push({
       catchRecord: catchRecord as Catch,
       user: user as User,
       fishTaxon: fishTaxon as FishTaxon,
-      imageKeys: imageKeys.map((image) => image.s3_key),
     });
   }
 
   return results;
 }
 
-export async function submitCatch(session: Session, submission: Catch,) {
-  console.log('[Catch Upload] User ID:', session.user.id);
-
-  const user = await sql`
-    SELECT user_id
-    FROM users
-    WHERE email = ${"fake@email.com"}
-  `;
-
-  console.log('[Catch Upload] User with fake@email.com:', user);
-
+export async function submitCatch(submission: Catch) {
   const data = await sql`
     INSERT INTO catches (
       catch_id,
@@ -268,11 +250,8 @@ export async function submitCatch(session: Session, submission: Catch,) {
     VALUES (
       ${submission.catch_id},
       ${submission.taxon_id},
-      ${session.user.id},
-      ${submission.pos
-        ? sql`ST_SetSRID(ST_GeomFromGeoJSON(${JSON.stringify(submission.pos)}), 4326)`
-        : null
-      },
+      ${submission.user_id},
+      ST_SetSRID(ST_GeomFromGeoJSON(${JSON.stringify(submission.pos)}), 4326),
       ${submission.length_cm},
       ${submission.weight_kg},
       ${submission.bait_or_lure},
@@ -288,6 +267,34 @@ export async function submitCatch(session: Session, submission: Catch,) {
   return data[0];
 }
 
+export async function uploadTaxonImage(
+  session: Session,
+  taxonId: string,
+  key: string,
+  fileSize: number,
+  width?: number,
+  height?: number,
+) {
+  const uid = session.user.id;
+  const data = await sql`
+    INSERT INTO taxon_images (taxon_id, s3_key, width, height, file_size)
+    SELECT ${taxonId}, ${key}, ${width ?? null}, ${height ?? null}, ${fileSize}
+    WHERE EXISTS (
+      SELECT 1
+      FROM fish_taxa
+      WHERE taxon_id = ${taxonId}
+    ) AND EXISTS (
+      SELECT 1
+      FROM users
+      WHERE user_id = ${uid}
+      AND role = 'admin'
+    )
+    RETURNING image_id;
+  `;
+
+  return data;
+}
+
 export async function uploadCatchImage(
   session: Session,
   catchId: string,
@@ -299,7 +306,7 @@ export async function uploadCatchImage(
   const uid = session.user.id;
   const data = await sql`
     INSERT INTO catch_images (catch_id, s3_key, width, height, file_size)
-    SELECT ${catchId}, ${key}, ${width}, ${height}, ${fileSize}
+    SELECT ${catchId}, ${key}, ${width ?? null}, ${height ?? null}, ${fileSize}
     WHERE EXISTS (
       SELECT 1
       FROM catches
@@ -308,6 +315,38 @@ export async function uploadCatchImage(
     )
     RETURNING image_id;
   `;
+  
+  if (!data || data.length === 0) {
+    throw new Error("Unauthorized or invalid taxon ID.");
+  }
 
+  return data;
+}
+
+export async function getImageKeyForTaxon(
+  taxonId: string,
+  rank?: number
+) {
+  const data = await sql`
+    SELECT s3_key, rank
+    FROM taxon_images
+    WHERE taxon_id = ${taxonId}
+    AND (rank = ${rank} OR rank IS NULL);
+  `;
+  
+  return data;
+}
+
+export async function getImageKeyForCatch(
+  catchId: string,
+  rank?: number
+) {
+  const data = await sql`
+    SELECT s3_key, rank
+    FROM catch_images
+    WHERE catch_id = ${catchId}
+    AND (rank = ${rank} OR rank IS NULL);
+  `;
+  
   return data;
 }

@@ -1,14 +1,13 @@
-import { getCatchesWithRelations } from '@/lib/db';
-import { defaultCatchWithRelationsSearch } from '@/types/CatchWithRelations';
+import { getCatchesWithRelations, Session } from '@/lib/db';
+import { defaultCatchWithRelationsSearch } from '@/types/CatchWithRelations'
+import { auth } from '@/lib/auth/server'
 import HomeClient from './client';
-import { authServer } from '@/lib/auth/guard';
 
 export default async function HomePage() {
-  const session = await authServer(false);
-  if (session) {
-    const catches = await getCatchesWithRelations(session, null, defaultCatchWithRelationsSearch);
-    return <HomeClient catchesParam={catches} />;
-  } else {
-    return <HomeClient catchesParam={null} />;
-  }
+  const sessionWrapper = await auth.getSession();
+  const session: Session | null = !sessionWrapper.error
+    ? sessionWrapper.data
+    : null;
+  const catches = await getCatchesWithRelations(session, null, defaultCatchWithRelationsSearch);
+  return <HomeClient catchesParam={catches} />;
 }

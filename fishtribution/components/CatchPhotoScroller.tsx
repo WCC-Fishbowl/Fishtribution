@@ -1,26 +1,23 @@
 'use client';
 
 import RadioButton from './RadioButton';
-import React from 'react';
+import {
+    useState,
+} from 'react';
 import {
     TrashIcon,
 } from '@heroicons/react/24/solid';
 
-type CatchPhotoScrollerProps = {
-    className: string,
-    photos: { id: string, file: File }[],
-    setPhotos: React.Dispatch<React.SetStateAction<{ id: string, file: File }[]>>,
-    selectedPhoto: string | null,
-    setSelectedPhoto: React.Dispatch<React.SetStateAction<string | null>>,
-}
+const placeholderPhotos = [
+    { id: 1, url:'https://tropicalfishco.co.uk/editorial/care-guides/betta-splendens-siamese-fighting-fish.webp' },
+    { id: 2, url:'https://tropicalfishco.co.uk/editorial/care-guides/betta-splendens-siamese-fighting-fish.webp' },
+    { id: 3, url:'https://tropicalfishco.co.uk/editorial/care-guides/betta-splendens-siamese-fighting-fish.webp' },
+    { id: 4, url:'https://tropicalfishco.co.uk/editorial/care-guides/betta-splendens-siamese-fighting-fish.webp' },
+];
 
-export default function CatchPhotoScroller({
-    className,
-    photos,
-    setPhotos,
-    selectedPhoto,
-    setSelectedPhoto,
-} : CatchPhotoScrollerProps) {
+export default function CatchPhotoScroller(
+    { className } : { className: string }
+) {
     const baseClasses = 'relative w-full overflow-hidden';
     const scrollerClasses = 'flex gap-3 overflow-x-auto px-3';
     
@@ -28,14 +25,18 @@ export default function CatchPhotoScroller({
         ${baseClasses}
         ${className}
     `.trim().replace(/\s+/g, ' ');
+
+    const [selectedPhotoId, setSelectedPhotoId] = useState<number | null>(
+        placeholderPhotos.length > 0 ? placeholderPhotos[0].id : null
+    );
     
     return (
         <div className={combinedBaseClasses}>
             <div className={scrollerClasses}>
-                {photos.length ? photos.map((photo) => (
+                {placeholderPhotos.map((photo) => (
                     <div key={photo.id} className="relative w-40 shrink-0">
                         <img
-                            src={URL.createObjectURL(photo.file)}
+                            src={photo.url}
                             alt={'Catch Photo'}
                             className="h-40 w-full rounded-lg object-cover"
                         />
@@ -44,8 +45,8 @@ export default function CatchPhotoScroller({
                                 size="md"
                                 name="selectedPhoto"
                                 value={photo.id}
-                                checked={selectedPhoto === photo.id}
-                                onChange={() => setSelectedPhoto(photo.id)}
+                                checked={selectedPhotoId === photo.id}
+                                onChange={() => setSelectedPhotoId(photo.id)}
                             />
                         </div>
                         <div className="absolute right-2 top-2">
@@ -53,27 +54,13 @@ export default function CatchPhotoScroller({
                                 type="button"
                                 aria-label="Delete photo"
                                 className="h-6 w-6 text-red-600 hover:text-red-400"
-                                onClick={() => {
-                                    const remainingPhotos = photos.filter((p) => p.id !== photo.id);
-
-                                    setPhotos(remainingPhotos);
-
-                                    if (selectedPhoto === photo.id) {
-                                        setSelectedPhoto(remainingPhotos[0]?.id ?? null);
-                                    }
-                                }}
+                                onClick={() => console.log("Delete Photo")}
                             >
                                 <TrashIcon className="h-full w-full" />
                             </button>
                         </div>
                     </div>
-                )) : <div className="relative w-40 shrink-0">
-                    <img
-                        src={'upload_placeholder.png'}
-                        alt={'Placeholder Image'}
-                        className="h-40 w-full rounded-lg object-cover"
-                    />
-                </div>}
+                ))}
             </div>
 
             <div className="pointer-events-none absolute inset-y-0 left-0 w-8 bg-gradient-to-r from-white to-transparent" />

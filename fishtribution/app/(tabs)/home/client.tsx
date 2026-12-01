@@ -8,8 +8,6 @@ import { CatchWithRelations, defaultCatchWithRelationsSearch } from '@/types/Cat
 import { searchCatches } from '@/actions/catch';
 import { useLocationStore } from '@/stores/LocationStore';
 import FilterPopover from '@/components/FilterPopover';
-import { Point } from 'geojson';
-import Button from '@/components/Button';
 
 export type FeedType = "User" | "Local" | "Global";
 
@@ -17,9 +15,9 @@ export function useSearchCatches() {
   const [filters, setFilters] =
     useState(defaultCatchWithRelationsSearch);
 
-    async function search(feed: FeedType, user_loc: Point | null, isAuthenticated: boolean) {
-      if ((feed === "User" && !isAuthenticated) || (feed === "Local" && !user_loc)) return null;
-      return searchCatches(feed, user_loc, filters, setFilters);
+    async function search(feed: FeedType) {
+      const user_loc = await useLocationStore.getState().getLocation();
+      return searchCatches(feed, user_loc, filters);
     }
 
     return { filters, setFilters, search };
@@ -28,7 +26,7 @@ export function useSearchCatches() {
 const feeds: FeedType[] = ['User', 'Local', 'Global'];
 
 type HomeClientProps = {
-    catchesParam: CatchWithRelations[] | null;
+    catchesParam: CatchWithRelations[];
 };
 
 export default function HomeClient({ catchesParam }: HomeClientProps) {
@@ -37,7 +35,6 @@ export default function HomeClient({ catchesParam }: HomeClientProps) {
   const [isLoading, setIsLoading] = useState(false);
   const [filterMenuOpen, setFilterMenuOpen] = useState(false);
   const [hasMore, setHasMore] = useState(true);
-  const [userLoc, setUserLoc] = useState<Point | null>(null);
   const { filters, setFilters, search } = useSearchCatches();
   const router = useRouter();
   const bottom = useRef<HTMLDivElement>(null);
@@ -47,25 +44,12 @@ export default function HomeClient({ catchesParam }: HomeClientProps) {
   }, []);
 
   useEffect(() => {
-    (async () => {
-      setIsLoading(true);
-      const location = await useLocationStore.getState().getLocation();
-      setUserLoc(location);
-      setIsLoading(false);
-    })();
-  }, []);
-
-  useEffect(() => {
-    if (filters.offset === 0 || catches === null) return;
+    if (filters.offset === 0) return;
 
     async function fetchMore() {
-      const newCatches = await search(selectedFeed, userLoc, !!catchesParam);
-      setHasMore(newCatches !== null && newCatches.length === 20);
-      setCatches((prev) =>
-        newCatches === null ? prev :
-        prev === null ? newCatches :
-        [...prev, ...newCatches]
-      );
+      const newCatches = await search(selectedFeed);
+      setHasMore(newCatches.length === 20);
+      setCatches((prev) => [...prev, ...newCatches]);
     }
 
     fetchMore();
@@ -73,7 +57,7 @@ export default function HomeClient({ catchesParam }: HomeClientProps) {
 
   useEffect(() => {
     const observer = new IntersectionObserver((entries) => {
-      if (entries[0].isIntersecting && hasMore && !isLoading && catches !== null && catches.length > 0) {
+      if (entries[0].isIntersecting && hasMore) {
         setFilters((prev) => ({
           ...prev,
           offset: prev.offset + 20,
@@ -86,7 +70,7 @@ export default function HomeClient({ catchesParam }: HomeClientProps) {
     }
 
     return () => observer.disconnect();
-  }, [hasMore, isLoading, catches]);
+  }, [hasMore]);
 
   return (
     <div className="flex flex-col p-6 pb-24 font-sans">
@@ -129,7 +113,7 @@ export default function HomeClient({ catchesParam }: HomeClientProps) {
               submit={async () => {
                 setIsLoading(true);
                 try {
-                  const results = await search(selectedFeed, userLoc, !!catchesParam);
+                  const results = await search(selectedFeed);
                   setCatches(results);
                 } finally {
                   setIsLoading(false);
@@ -150,7 +134,7 @@ export default function HomeClient({ catchesParam }: HomeClientProps) {
               setIsLoading(true);
               try {
                 setSelectedFeed(feed);
-                const results = await search(feed, userLoc, !!catchesParam);
+                const results = await search(feed);
                 setCatches(results);
               } finally {
                 setIsLoading(false);
@@ -164,36 +148,17 @@ export default function HomeClient({ catchesParam }: HomeClientProps) {
       </div>
 
       {/* Fish list */}
-      <div className="mt-6">
-        {isLoading ? (
-          <p className="text-center">Loading...</p>
-        ) : catches === null ? (
-          selectedFeed === 'User' ? (
-            <div className="text-center">
-              <Button
-                onClick={() => router.push('/auth/sign-in')}
-              >
-                Sign In
-              </Button>
-            </div>
-          ) : (
-            <p className="text-center">Enable Location Services</p>
-          )
-        ) : catches.length === 0 ? (
-          <p className="text-center">Search returned no catches.</p>
-        ) : (
-          <div className="grid grid-cols-2 gap-6">
-            {catches.map((catchRecord) => (
-              <CatchTile
-                key={catchRecord.catchRecord.catch_id}
-                catchRecord={catchRecord}
-                showUser={selectedFeed !== 'User'}
-                imagePosition="top"
-                onClick={() => router.push(`/catch/${catchRecord.catchRecord.catch_id}`)}
-              />
-            ))}
-          </div>
-        )}
+      <div className="mt-6 grid grid-cols-2 gap-6">
+        {catches.map((catchRecord) => (
+          <CatchTile
+            key={catchRecord.catchRecord.catch_id}
+            catchRecord={catchRecord}
+            showUser={selectedFeed !== 'User'}
+            imagePosition="top"
+            isLoading={isLoading}
+            onClick={() => router.push(`/catch/${catchRecord.catchRecord.catch_id}`)}
+          />
+        ))}
       </div>
       <div ref={bottom} />
     </div>
