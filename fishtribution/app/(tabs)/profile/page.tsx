@@ -1,13 +1,19 @@
+import { auth } from '@/lib/auth/server'
+import { getUserProfile } from '@/lib/db';
 import ProfileView, { type Profile } from '@/components/ProfileView'
 
-// TODO: replace with real data from the database
-const placeholderProfile: Profile = {
-  username: 'xXx_betta_xXx',
-  email: 'username@mail.com',
-  location: 'Anywhere, AYW',
-  avatar_url: null,
-}
+export default async function ProfilePage() {
+  const { data: session, error } = await auth.getSession();
+  const [data] = session ? await getUserProfile(session) : [];
+  
+  const profileData: Profile = {
+    username: data['username'],
+    email: data['email'],
+    display_name: data['display_name'],
+    description: null,
+    location: null,
+    avatar_url: null,
+  }
 
-export default function ProfilePage() {
-  return <ProfileView profile={placeholderProfile} />
+  return <ProfileView profile={profileData} />
 }

@@ -12,15 +12,16 @@ import {
 export type Profile = {
     username: string
     email: string
+    display_name: string | null
+    description: string | null
     location: string | null
     avatar_url: string | null
 }
 
 // Placeholder cards until real data is added
+//
 const cards = [
     { id: 1, image: '/betta.jpg', label: 'Log Catch History', href: '/log-catch' },
-    { id: 2, image: '/betta.jpg', label: 'Settings', href: '/settings' },
-    { id: 3, image: '/betta.jpg', label: 'Log Catch History', href: '/history' },
 ]
 
 export default function ProfileView({ profile }: { profile: Profile }) {
@@ -81,6 +82,11 @@ export default function ProfileView({ profile }: { profile: Profile }) {
                         </p>
                     </div>
                 </div>
+            </section>
+            
+            {/* TODO style this */}
+            <section className="flex">
+                {profile.description ?? "Lorem ipsum dolor set amet..."}
             </section>
 
             {/* Cards */}
