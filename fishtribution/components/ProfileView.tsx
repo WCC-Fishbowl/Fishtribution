@@ -68,7 +68,7 @@ export default function ProfileView({ profile }: { profile: Profile }) {
                 />
 
                 <div className="flex min-w-0 flex-col">
-                    <p className="truncate font-title text-xl font-medium text-black">{profile.username}</p>
+                    <p className="truncate font-title text-xl font-medium text-black">{profile.display_name ?? profile.username}</p>
                     <p className="truncate text-xs text-zinc-300">{profile.email}</p>
 
                     <div className="mt-2 flex flex-wrap items-center gap-x-6 gap-y-1 text-[10px] text-black">
