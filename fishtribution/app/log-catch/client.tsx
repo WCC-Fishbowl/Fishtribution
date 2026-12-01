@@ -4,7 +4,7 @@ import { ArrowLeftIcon } from '@heroicons/react/24/outline';
 
 import { useRouter } from 'next/navigation';
 
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 
 import Button from "../../components/Button";
 import TextArea from "../../components/TextArea";
@@ -26,6 +26,8 @@ type LogCatchClientProps = {
     user_id: string;
 }
 
+type LoadStatus = 'loading' | 'ready' | 'error'
+
 export default function LogCatchClient({ user_id }: LogCatchClientProps) {
     const router = useRouter();
 
@@ -46,6 +48,45 @@ export default function LogCatchClient({ user_id }: LogCatchClientProps) {
     const [submissionErrMsg, setSubmissionErrMsg] = useState<string | null>(null);
     const [taxonErr, setTaxonErr] = useState<boolean>(false);
     const [caughtAtErr, setCaughtAtErr] = useState<boolean>(false);
+    
+    const workerRef = useRef<Worker | null>(null);
+    const nextId = useRef(0);
+    const [modelLoadStatus, setModelLoadStatus] = useState<LoadStatus>('loading');
+    const [file, setFile] = useState<File | null>(null);
+    const [running, setRunning] = useState(false);
+    const [result, setResult] = useState<Float32Array | null>(null);
+
+    useEffect(() => {
+        const worker = new Worker(
+        new URL('./litert.worker.ts', import.meta.url),
+        {type: 'module'});
+        workerRef.current = worker;
+
+        worker.onmessage = (e) => {
+        const msg = e.data;
+        if (msg.type === 'ready') setModelLoadStatus('ready');
+        else if (msg.type === 'result') { setResult(msg.output); setRunning(false); }
+        else if (msg.type === 'error') {
+            console.error(msg.message);
+            setModelLoadStatus((s) => (s === 'loading' ? 'error' : s));
+            setRunning(false);
+        }
+        };
+
+        worker.postMessage({ type: 'init', modelUrl: '/models/best_int8.tflite' });
+
+        return () => worker.terminate();
+    }, []);
+
+    async function handleRun() {
+    if (!file || !workerRef.current) return;
+        setRunning(true);
+        const bitmap = await createImageBitmap(file); // decoded off the main-thread render path
+        workerRef.current.postMessage(
+        { type: 'run', id: nextId.current++, bitmap },
+        [bitmap] // transfer ownership, no copy
+        );
+    }
 
     return (
         <div className="flex flex-col pt-6 pb-8 px-6 font-sans">
