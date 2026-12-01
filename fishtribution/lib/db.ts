@@ -219,19 +219,37 @@ export async function getCatchesWithRelations(
       WHERE taxon_id = ${catchRecord.taxon_id};
     `;
 
+    const imageKeys = await sql`
+      SELECT s3_key
+      FROM catch_images
+      WHERE catch_id = ${catchRecord.catch_id}
+      ORDER BY image_id;
+    `;
+
     if (!user || !fishTaxon) continue;
 
     results.push({
       catchRecord: catchRecord as Catch,
       user: user as User,
       fishTaxon: fishTaxon as FishTaxon,
+      imageKeys: imageKeys.map((image) => image.s3_key),
     });
   }
 
   return results;
 }
 
-export async function submitCatch(submission: Catch) {
+export async function submitCatch(session: Session, submission: Catch,) {
+  console.log('[Catch Upload] User ID:', session.user.id);
+
+  const user = await sql`
+    SELECT user_id
+    FROM users
+    WHERE email = ${"fake@email.com"}
+  `;
+
+  console.log('[Catch Upload] User with fake@email.com:', user);
+
   const data = await sql`
     INSERT INTO catches (
       catch_id,
@@ -250,8 +268,11 @@ export async function submitCatch(submission: Catch) {
     VALUES (
       ${submission.catch_id},
       ${submission.taxon_id},
-      ${submission.user_id},
-      ST_SetSRID(ST_GeomFromGeoJSON(${JSON.stringify(submission.pos)}), 4326),
+      ${session.user.id},
+      ${submission.pos
+        ? sql`ST_SetSRID(ST_GeomFromGeoJSON(${JSON.stringify(submission.pos)}), 4326)`
+        : null
+      },
       ${submission.length_cm},
       ${submission.weight_kg},
       ${submission.bait_or_lure},

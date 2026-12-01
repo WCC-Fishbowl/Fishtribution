@@ -6,6 +6,7 @@ export type CatchWithRelations = {
     catchRecord: Catch;
     user: User;
     fishTaxon: FishTaxon;
+    imageKeys: string[];
 }
 
 export type CatchWithRelationsSearch = {
