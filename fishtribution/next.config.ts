@@ -1,7 +1,9 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  outputFileTracingIncludes: {
+    "/litert/*": ["./node_modules/@litertjs/core/wasm/*"],
+  },
 };
 
 export default nextConfig;

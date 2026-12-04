@@ -5,7 +5,7 @@ export default function TabsLayout({ children }: { children: React.ReactNode }) 
     <div className="flex min-h-dvh w-full flex-col" data-fishtribution-viewport-shell>
       <main
         className="min-h-0 w-full flex-1"
-        style={{ paddingBottom: "calc(4rem + env(safe-area-inset-bottom, 0px))" }}
+        style={{ paddingBottom: "var(--tab-nav-height)" }}
       >
         {children}
       </main>

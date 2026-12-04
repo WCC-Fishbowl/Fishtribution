@@ -24,3 +24,9 @@ export const FISH_SPECIES = [
 ] as const
 
 export type FishType = typeof FISH_SPECIES[number]
+
+export type FishSpecies = {
+    id: string;
+    common_name: string;
+    scientific_name: string;
+};

@@ -11,11 +11,12 @@ export function Providers({ children }: { children: React.ReactNode }) {
   const router = useRouter();
 
   // TODO: Hacky, try to replace. Intended solution is webhooks but they won't work for preview branches (no stable url).
-  const checkFirstLogin = async () => {
-    const _ = await runOnFirstLoginCheck();    
-  }
-  const navigateWithCallback = (href: string) => {
-    void checkFirstLogin();
+  const navigateWithCallback = async (href: string) => {
+    try {
+      await runOnFirstLoginCheck();
+    } catch (error) {
+      console.error('Account initialization failed:', error);
+    }
     router.push(href);
   };
 

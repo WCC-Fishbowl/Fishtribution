@@ -1,6 +1,7 @@
 import { neon } from "@neondatabase/serverless";
 import { NextRequest } from "next/server";
 import { z } from "zod";
+import { authServer } from "@/lib/auth/guard";
 
 export const runtime = "nodejs";
 
@@ -65,7 +66,7 @@ function byteaToUint8Array(value: unknown): Uint8Array {
 }
 
 const cacheHeaders = {
-  "Cache-Control": "public, max-age=60, s-maxage=60",
+  "Cache-Control": "private, no-store",
 };
 
 export async function GET(
@@ -118,11 +119,17 @@ export async function GET(
   }
 
   try {
+    const session = await authServer();
+    if (!session) return new Response(null, { status: 204, headers: cacheHeaders });
+
     const sql = neon(process.env.DATABASE_URL);
     const softDeleteEnabled = await hasSoftDeleteColumn();
-    const values: Array<string | number> = [z, x, y];
+    const values: Array<string | number> = [z, x, y, session.user.id];
     const conditions = [
+      "c.user_id = $4::uuid",
       "c.pos IS NOT NULL",
+      "regexp_replace(lower(t.common_name), '[^a-z0-9]', '', 'g') <> 'deletedfish'",
+      "regexp_replace(lower(t.scientific_name), '[^a-z0-9]', '', 'g') <> 'deletedfish'",
       "ST_Intersects(c.pos, bounds.geography_bounds)",
     ];
 
@@ -178,6 +185,7 @@ export async function GET(
           c.taxon_id::text AS taxon_id,
           to_char(c.caught_at AT TIME ZONE 'America/Detroit', 'YYYY-MM-DD HH24:MI') AS caught_at_local
         FROM catches AS c
+        JOIN fish_taxa AS t ON t.taxon_id = c.taxon_id
         CROSS JOIN bounds
         WHERE ${conditions.join(" AND ")}
         ORDER BY c.caught_at DESC
