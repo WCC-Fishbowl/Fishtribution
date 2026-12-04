@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import * as mapboxgl from "mapbox-gl/dist/mapbox-gl.js";
+import { DEMO_FISH_SPECIES } from "@/lib/demo-fish-species";
 import "mapbox-gl/dist/mapbox-gl.css";
 
 export interface MapProps {
@@ -17,9 +18,8 @@ type Species = {
 };
 
 const DEFAULT_CENTER: [number, number] = [-83.75, 42.28];
-const TILE_BASE = "/api/fishTiles/{z}/{x}/{y}";
-const tileUrl = (filters = "") =>
-  `${window.location.origin}${TILE_BASE}${filters ? `?${filters}` : ""}`;
+const tileUrl = (filters = "", demo = false) =>
+  `${window.location.origin}/api/${demo ? "demoFishTiles" : "fishTiles"}/{z}/{x}/{y}${filters ? `?${filters}` : ""}`;
 
 export default function FishCatchMap({
   initialCenter = DEFAULT_CENTER,
@@ -30,6 +30,7 @@ export default function FishCatchMap({
   const mapRef = useRef<mapboxgl.Map | null>(null);
   const speciesRef = useRef<Map<string, string>>(new Map());
   const [readyMap, setReadyMap] = useState<mapboxgl.Map | null>(null);
+  const [showDemo, setShowDemo] = useState(false);
   const [species, setSpecies] = useState<Species[]>([]);
   const [selectedTaxon, setSelectedTaxon] = useState("");
   const [dateStart, setDateStart] = useState("");
@@ -42,6 +43,7 @@ export default function FishCatchMap({
   const [loadingSpecies, setLoadingSpecies] = useState(true);
   const [searching, setSearching] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const displayedSpecies = showDemo ? DEMO_FISH_SPECIES : species;
 
   const token = accessToken || process.env.NEXT_PUBLIC_MAPBOX_TOKEN;
   const longitude = initialCenter[0];
@@ -113,7 +115,8 @@ export default function FishCatchMap({
         if (!Number.isFinite(featureLongitude) || !Number.isFinite(featureLatitude)) return;
         const anchoredLongitude = featureLongitude + 360 * Math.round((event.lngLat.lng - featureLongitude) / 360);
         const id = String(feature.properties?.taxon_id ?? "");
-        const name = speciesRef.current.get(id) || "Fish catch";
+        const name = DEMO_FISH_SPECIES.find(item => item.id === id)?.common_name
+          || speciesRef.current.get(id) || "Fish catch";
         const seconds = feature.properties?.caught_at_epoch;
         const date = typeof seconds === "number" && Number.isFinite(seconds)
           ? new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(seconds * 1000)
@@ -137,8 +140,16 @@ export default function FishCatchMap({
   useEffect(() => {
     const source = readyMap?.getSource("fish") as mapboxgl.VectorTileSource | undefined;
     if (!source) return;
-    source.setTiles([tileUrl(appliedFilters)]);
-  }, [appliedFilters, readyMap]);
+    readyMap?.setMaxZoom(showDemo ? 14 : 22);
+    source.setTiles([tileUrl(appliedFilters, showDemo)]);
+  }, [appliedFilters, showDemo, readyMap]);
+
+  function selectDataset(demo: boolean) {
+    setShowDemo(demo);
+    resetFilters();
+    if (demo) mapRef.current?.flyTo({ center: DEFAULT_CENTER, zoom: 12 });
+    setStatus("");
+  }
 
   function applyFilters() {
     if (dateStart && dateEnd && dateStart > dateEnd) {
@@ -219,6 +230,10 @@ export default function FishCatchMap({
             {filtersOpen ? "Hide filters" : "Show filters"}
           </button>
         </div>
+        <label className="mt-2 flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={showDemo} onChange={event => selectDataset(event.target.checked)} />
+          Show synthetic Ann Arbor catches
+        </label>
         {filtersOpen && <div id="fish-map-filter-panel" className="mt-3">
         <form className="mb-4 flex gap-2" onSubmit={searchLocation}>
           <label className="sr-only" htmlFor="fish-map-place">Search a place</label>
@@ -241,11 +256,11 @@ export default function FishCatchMap({
               id="fish-map-species"
               value={selectedTaxon}
               onChange={event => setSelectedTaxon(event.target.value)}
-              disabled={loadingSpecies}
+              disabled={loadingSpecies && !showDemo}
               className="w-full rounded-md border border-slate-300 bg-white px-2 py-2 text-sm"
             >
               <option value="">All species</option>
-              {species.map(item => <option key={item.id} value={item.id}>{item.common_name}</option>)}
+              {displayedSpecies.map(item => <option key={item.id} value={item.id}>{item.common_name}</option>)}
             </select>
           </div>
           <div className="grid grid-cols-2 gap-2">
