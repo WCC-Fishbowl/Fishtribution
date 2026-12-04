@@ -15,6 +15,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
     const origin = window.location.origin;
     const requested = URL.canParse(href, origin) ? new URL(href, origin) : null;
     const destination = requested?.origin === origin && /^https?:$/.test(requested.protocol)
+      && !requested.username && !requested.password
       ? requested
       : new URL('/', origin);
 
