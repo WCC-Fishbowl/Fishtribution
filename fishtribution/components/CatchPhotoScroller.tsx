@@ -8,32 +8,35 @@ import {
 
 type CatchPhotoScrollerProps = {
     className: string,
-    photos: { id: string, file: File }[],
-    setPhotos: React.Dispatch<React.SetStateAction<{ id: string, file: File }[]>>,
-    selectedPhoto: string | null,
-    setSelectedPhoto: React.Dispatch<React.SetStateAction<string | null>>,
+    editPhotos?: { id: string, file: File }[],
+    setEditPhotos?: React.Dispatch<React.SetStateAction<{ id: string, file: File }[]>>,
+    viewPhotos?: string[],
+    selectedPhoto?: string | null,
+    setSelectedPhoto?: React.Dispatch<React.SetStateAction<string | null>>,
 }
 
 export default function CatchPhotoScroller({
     className,
-    photos,
-    setPhotos,
+    editPhotos,
+    setEditPhotos,
+    viewPhotos,
     selectedPhoto,
     setSelectedPhoto,
-} : CatchPhotoScrollerProps) {
+}: CatchPhotoScrollerProps) {
     const baseClasses = 'relative w-full overflow-hidden';
     const scrollerClasses = 'flex gap-3 overflow-x-auto px-3';
-    
+
     const combinedBaseClasses = `
         ${baseClasses}
         ${className}
     `.trim().replace(/\s+/g, ' ');
-    
+
     return (
         <div className={combinedBaseClasses}>
             <div className={scrollerClasses}>
-                {photos.length ? photos.map((photo) => (
+                {editPhotos ? editPhotos.length ? editPhotos.map((photo) => (
                     <div key={photo.id} className="relative w-40 shrink-0">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
                             src={URL.createObjectURL(photo.file)}
                             alt={'Catch Photo'}
@@ -45,7 +48,7 @@ export default function CatchPhotoScroller({
                                 name="selectedPhoto"
                                 value={photo.id}
                                 checked={selectedPhoto === photo.id}
-                                onChange={() => setSelectedPhoto(photo.id)}
+                                onChange={() => setSelectedPhoto?.(photo.id)}
                             />
                         </div>
                         <div className="absolute right-2 top-2">
@@ -54,12 +57,12 @@ export default function CatchPhotoScroller({
                                 aria-label="Delete photo"
                                 className="h-6 w-6 text-red-600 hover:text-red-400"
                                 onClick={() => {
-                                    const remainingPhotos = photos.filter((p) => p.id !== photo.id);
+                                    const remainingPhotos = editPhotos?.filter((p) => p.id !== photo.id);
 
-                                    setPhotos(remainingPhotos);
+                                    setEditPhotos?.(remainingPhotos);
 
                                     if (selectedPhoto === photo.id) {
-                                        setSelectedPhoto(remainingPhotos[0]?.id ?? null);
+                                        setSelectedPhoto?.(remainingPhotos?.[0]?.id ?? null);
                                     }
                                 }}
                             >
@@ -68,6 +71,23 @@ export default function CatchPhotoScroller({
                         </div>
                     </div>
                 )) : <div className="relative w-40 shrink-0">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                        src={'upload_placeholder.png'}
+                        alt={'Placeholder Image'}
+                        className="h-40 w-full rounded-lg object-cover"
+                    />
+                </div> : viewPhotos && viewPhotos.length ? viewPhotos.map((photoKey) => (
+                    <div key={photoKey} className="relative w-40 shrink-0">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                            src={`/api/files/catch_photos/${encodeURIComponent(photoKey)}`}
+                            alt={'Catch Photo'}
+                            className="h-40 w-full rounded-lg object-cover"
+                        />
+                    </div>
+                )) : <div className="relative w-40 shrink-0">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                         src={'upload_placeholder.png'}
                         alt={'Placeholder Image'}

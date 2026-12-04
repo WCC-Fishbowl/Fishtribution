@@ -20,7 +20,6 @@ import { Point } from 'geojson';
 import MapSelectPopover from '@/components/MapSelectPopover';
 import { Catch } from '@/types/Catch';
 import { createCatch } from '@/actions/catch';
-import { POST } from '../api/upload/route';
 
 type LogCatchClientProps = {
     user_id: string;
@@ -172,8 +171,8 @@ export default function LogCatchClient({ user_id }: LogCatchClientProps) {
 
                 <CatchPhotoScroller
                     className="my-4 justify-center"
-                    photos={photos}
-                    setPhotos={setPhotos}
+                    editPhotos={photos}
+                    setEditPhotos={setPhotos}
                     selectedPhoto={selectedPhoto}
                     setSelectedPhoto={setSelectedPhoto}
                 />
@@ -199,6 +198,7 @@ export default function LogCatchClient({ user_id }: LogCatchClientProps) {
                     <Button fullWidth
                         size="lg"
                         className="mb-2"
+                        type="button"
                         onClick={handleRun}
                         disabled={modelLoadStatus !== 'ready' || running}
                         isError={taxonErr ? true : false}
@@ -208,6 +208,7 @@ export default function LogCatchClient({ user_id }: LogCatchClientProps) {
                     <Button
                         size="lg"
                         className="mb-2"
+                        type="button"
                         onClick={() => setTaxonPopoverOpen(true)}
                     >Select</Button>
                 </div>
