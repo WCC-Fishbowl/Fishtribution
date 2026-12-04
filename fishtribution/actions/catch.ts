@@ -13,9 +13,9 @@ export async function searchCatches(
     params: CatchWithRelationsSearch,
 ) {
     const session = await authServer(false);
-    if (feed === "User" && session)
-        params = { ...params, user_searches: [session.user.id] };
-    const catches = await getCatchesWithRelations(session, feed === "Local" ? user_loc : null, params);
+    if (feed === "User" && !session) return null;
+    if (feed === "Local" && !user_loc) return null;
+    const catches = await getCatchesWithRelations(session, feed === "Local" ? user_loc : null, params, feed === "User");
     return catches === null ? null : Promise.all(
         catches.map(async (catchRecord) => ({
             ...catchRecord,

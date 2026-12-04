@@ -11,6 +11,7 @@ type CatchPhotoScrollerProps = {
     editPhotos?: { id: string, file: File }[],
     setEditPhotos?: React.Dispatch<React.SetStateAction<{ id: string, file: File }[]>>,
     viewPhotos?: string[],
+    previewOnly?: boolean,
     selectedPhoto?: string | null,
     setSelectedPhoto?: React.Dispatch<React.SetStateAction<string | null>>,
 }
@@ -20,6 +21,7 @@ export default function CatchPhotoScroller({
     editPhotos,
     setEditPhotos,
     viewPhotos,
+    previewOnly = false,
     selectedPhoto,
     setSelectedPhoto,
 }: CatchPhotoScrollerProps) {

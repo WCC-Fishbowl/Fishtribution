@@ -150,14 +150,20 @@ export async function getCatchesWithRelations(
   session: Session | null,
   user_loc: Point | null,
   params: CatchWithRelationsSearch,
+  ownerOnly = false,
 ): Promise<CatchWithRelations[]> {
   const catches = await sql`
     SELECT catches.*
     FROM catches
     JOIN users ON catches.user_id = users.user_id
     JOIN fish_taxa ON catches.taxon_id = fish_taxa.taxon_id
-    WHERE
-      (
+    LEFT JOIN user_settings ON user_settings.user_id = users.user_id
+    WHERE (to_jsonb(catches)->>'deleted_at') IS NULL
+      AND (${ownerOnly}
+        AND catches.user_id = ${session?.user.id ?? null}::uuid
+        OR NOT ${ownerOnly}
+        AND (catches.user_id = ${session?.user.id ?? null}::uuid OR user_settings.profile_visibility = 'public'))
+      AND (
         ${params.searches}::text[] IS NULL
         OR EXISTS(
           SELECT 1
@@ -186,7 +192,6 @@ export async function getCatchesWithRelations(
             users.username ILIKE '%' || term || '%'
             OR users.display_name ILIKE '%' || term || '%'
         )
-        ${session ? sql`OR users.user_id = ${session.user.id}` : sql``}
       ) AND (
         ${params.bait_lure_select}::text IS NULL
         OR catches.bait_or_lure = ${params.bait_lure_select}
@@ -234,7 +239,7 @@ export async function getCatchesWithRelations(
 
   for (const catchRecord of catches) {
     const [user] = await sql`
-      SELECT *
+      SELECT user_id, username, display_name
       FROM users
       WHERE user_id = ${catchRecord.user_id};
     `;
@@ -255,7 +260,13 @@ export async function getCatchesWithRelations(
     if (!user || !fishTaxon) continue;
 
     results.push({
-      catchRecord: catchRecord as Catch,
+      catchRecord: {
+        ...catchRecord,
+        pos: null,
+        latitude: null,
+        longitude: null,
+        notes: null,
+      } as Catch,
       user: user as User,
       fishTaxon: fishTaxon as FishTaxon,
       imageKeys: imageKeys.map((image) => image.s3_key),
@@ -265,11 +276,14 @@ export async function getCatchesWithRelations(
   return results;
 }
 
-export async function getCatchById(catchId: string): Promise<CatchWithRelations | null> {
+export async function getCatchById(catchId: string, session: Session | null): Promise<CatchWithRelations | null> {
   const data = await sql`
-    SELECT *
+    SELECT catches.*
     FROM catches
-    WHERE catch_id = ${catchId};
+    LEFT JOIN user_settings ON user_settings.user_id = catches.user_id
+    WHERE catches.catch_id = ${catchId}
+      AND (to_jsonb(catches)->>'deleted_at') IS NULL
+      AND (catches.user_id = ${session?.user.id ?? null}::uuid OR user_settings.profile_visibility = 'public');
   `;
   
   if (!data || data.length === 0) {
@@ -279,7 +293,7 @@ export async function getCatchById(catchId: string): Promise<CatchWithRelations 
   const catchRecord = data[0];
 
   const [user] = await sql`
-    SELECT *
+    SELECT user_id, username, display_name
     FROM users
     WHERE user_id = ${catchRecord.user_id};
   `;
@@ -302,7 +316,13 @@ export async function getCatchById(catchId: string): Promise<CatchWithRelations 
   }
 
   return {
-    catchRecord: catchRecord as Catch,
+    catchRecord: {
+      ...catchRecord,
+      pos: null,
+      latitude: null,
+      longitude: null,
+      notes: catchRecord.user_id === session?.user.id ? catchRecord.notes : null,
+    } as Catch,
     user: user as User,
     fishTaxon: fishTaxon as FishTaxon,
     imageKeys: imageKeys.map((image) => image.s3_key),
@@ -324,16 +344,6 @@ export async function getTaxonById(taxonId: string): Promise<FishTaxon | null> {
 }
 
 export async function submitCatch(session: Session, submission: Catch,) {
-  console.log('[Catch Upload] User ID:', session.user.id);
-
-  const user = await sql`
-    SELECT user_id
-    FROM users
-    WHERE email = ${"fake@email.com"}
-  `;
-
-  console.log('[Catch Upload] User with fake@email.com:', user);
-
   const data = await sql`
     INSERT INTO catches (
       catch_id,
@@ -400,6 +410,28 @@ export async function uploadTaxonImage(
   return data;
 }
 
+export async function ownsCatch(session: Session, catchId: string) {
+  const [row] = await sql`
+    SELECT 1 FROM catches
+    WHERE catch_id = ${catchId} AND user_id = ${session.user.id}
+      AND (to_jsonb(catches)->>'deleted_at') IS NULL
+  `;
+  return Boolean(row);
+}
+
+export async function canReadCatchImage(session: Session | null, key: string, preview: boolean) {
+  const [row] = await sql`
+    SELECT 1 FROM catch_images
+    JOIN catches ON catches.catch_id = catch_images.catch_id
+    LEFT JOIN user_settings ON user_settings.user_id = catches.user_id
+    WHERE catch_images.s3_key = ${key}
+      AND (to_jsonb(catches)->>'deleted_at') IS NULL
+      AND (catches.user_id = ${session?.user.id ?? null}::uuid OR
+        (${preview}::boolean AND user_settings.profile_visibility = 'public'))
+  `;
+  return Boolean(row);
+}
+
 export async function uploadCatchImage(
   session: Session,
   catchId: string,
@@ -417,6 +449,7 @@ export async function uploadCatchImage(
       FROM catches
       WHERE catch_id = ${catchId}
         AND user_id = ${uid}
+        AND (to_jsonb(catches)->>'deleted_at') IS NULL
     )
     RETURNING image_id;
   `;
