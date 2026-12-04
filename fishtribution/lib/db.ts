@@ -132,6 +132,19 @@ export async function getUserProfile(session: Session) {
   return data;
 }
 
+export async function saveUserProfile(session: Session, description: string, location: string | null) {
+  if (location === null) {
+    await sql`UPDATE users SET description = ${description}, updated_at = NOW() WHERE user_id = ${session.user.id}`;
+    return;
+  }
+  await sql`UPDATE users SET description = ${description}, profile_location = NULLIF(${location}, ''), updated_at = NOW()
+    WHERE user_id = ${session.user.id}`;
+}
+
+export async function saveProfileImage(session: Session, key: string) {
+  await sql`UPDATE users SET profile_image_key = ${key}, updated_at = NOW() WHERE user_id = ${session.user.id}`;
+}
+
 export async function getOtherUserProfile(userId: string) {
   const data = await sql`SELECT display_name, role, created_at FROM users WHERE user_id = ${userId}`;
 
