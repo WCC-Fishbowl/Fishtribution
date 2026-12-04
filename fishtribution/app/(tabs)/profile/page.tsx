@@ -15,7 +15,7 @@ export default async function ProfilePage() {
     email: userData?.['email'] ?? session.user.email,
     display_name: userData?.['display_name'] ?? session.user.name ?? null,
     description: userData?.['description'] ?? null,
-    location: null,
+    location: userData?.['profile_location'] ?? null,
     avatar_url: null,
     mostRecentCatch_key: imgData?.['s3_key'],
   }
