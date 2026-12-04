@@ -140,13 +140,18 @@ export async function getUserProfile(session: Session) {
     SELECT display_name, username, email, to_jsonb(users)->>'description' AS description,
       to_jsonb(users)->>'profile_location' AS profile_location,
       to_jsonb(users)->>'profile_image_key' AS profile_image_key,
+      to_jsonb(users) ? 'profile_location' AS location_supported,
       to_jsonb(users) ? 'profile_image_key' AS photo_supported
     FROM users WHERE user_id = ${session.user.id}
   `;
   return row;
 }
 
-export async function saveUserProfile(session: Session, description: string, location: string) {
+export async function saveUserProfile(session: Session, description: string, location: string | null) {
+  if (location === null) {
+    await sql`UPDATE users SET description = ${description}, updated_at = NOW() WHERE user_id = ${session.user.id}`;
+    return;
+  }
   await sql`UPDATE users SET description = ${description}, profile_location = NULLIF(${location}, ''), updated_at = NOW()
     WHERE user_id = ${session.user.id}`;
 }

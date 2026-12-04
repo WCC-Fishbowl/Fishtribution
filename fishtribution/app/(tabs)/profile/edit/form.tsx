@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { saveProfileDetails } from '@/actions/account';
 
-export default function EditProfileForm({ description, location }: { description: string; location: string }) {
+export default function EditProfileForm({ description, location, photoSupported }: { description: string; location: string | null; photoSupported: boolean }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState('');
@@ -16,7 +16,7 @@ export default function EditProfileForm({ description, location }: { description
       setBusy(true);
       setStatus('');
       try {
-        await saveProfileDetails(String(form.get('description') ?? ''), String(form.get('location') ?? ''));
+        await saveProfileDetails(String(form.get('description') ?? ''), location === null ? null : String(form.get('location') ?? ''));
         const photo = form.get('photo');
         if (photo instanceof File && photo.size > 0) {
           const body = new FormData();
@@ -40,12 +40,12 @@ export default function EditProfileForm({ description, location }: { description
       <label className="block text-sm font-semibold">Description
         <textarea name="description" maxLength={500} defaultValue={description} rows={4} className="mt-1 block w-full rounded border border-slate-500 p-2" />
       </label>
-      <label className="block text-sm font-semibold">Location (optional)
+      {location !== null && <label className="block text-sm font-semibold">Location (optional)
         <input name="location" maxLength={100} defaultValue={location} className="mt-1 block w-full rounded border border-slate-500 p-2" />
-      </label>
-      <label className="block text-sm font-semibold">Profile picture (optional)
+      </label>}
+      {photoSupported && <label className="block text-sm font-semibold">Profile picture (optional)
         <input id="profile-photo" name="photo" type="file" accept="image/jpeg,image/png,image/webp" className="mt-1 block max-w-full" />
-      </label>
+      </label>}
       {status && <p role="alert">{status}</p>}
       <button disabled={busy} className="rounded bg-emerald-800 px-4 py-2 font-semibold text-white" type="submit">
         {busy ? 'Saving…' : 'Save profile'}

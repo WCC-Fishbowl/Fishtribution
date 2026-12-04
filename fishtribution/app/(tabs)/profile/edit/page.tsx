@@ -11,7 +11,7 @@ export default async function EditProfilePage() {
     <section className="mx-auto max-w-lg space-y-4 p-6">
       <Link href="/profile" className="text-text-link">Back to profile</Link>
       <h1 className="font-title text-2xl font-bold">Edit Profile</h1>
-      <EditProfileForm description={profile?.description ?? ''} location={profile?.profile_location ?? ''} />
+      <EditProfileForm description={profile?.description ?? ''} location={profile?.location_supported ? profile.profile_location ?? '' : null} photoSupported={Boolean(profile?.photo_supported)} />
     </section>
   );
 }

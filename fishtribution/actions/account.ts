@@ -7,7 +7,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
-const profileSchema = z.object({ description: z.string().trim().max(500), location: z.string().trim().max(100) });
+const profileSchema = z.object({ description: z.string().trim().max(500), location: z.string().trim().max(100).nullable() });
 
 export async function handleAccountCreation() {
   const session = await authServer();
@@ -50,7 +50,7 @@ export async function runOnFirstLoginCheck() {
   if (session) await provisionUser(session);
 }
 
-export async function saveProfileDetails(description: string, location: string) {
+export async function saveProfileDetails(description: string, location: string | null) {
   const session = await authServer();
   if (!session) throw new Error('Sign in to edit your profile.');
   const profile = profileSchema.parse({ description, location });

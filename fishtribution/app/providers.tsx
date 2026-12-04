@@ -12,12 +12,20 @@ export function Providers({ children }: { children: React.ReactNode }) {
 
   // TODO: Hacky, try to replace. Intended solution is webhooks but they won't work for preview branches (no stable url).
   const navigateWithCallback = async (href: string) => {
-    try {
-      await runOnFirstLoginCheck();
-    } catch (error) {
-      console.error('Account initialization failed:', error);
+    const origin = window.location.origin;
+    const requested = URL.canParse(href, origin) ? new URL(href, origin) : null;
+    const destination = requested?.origin === origin && /^https?:$/.test(requested.protocol)
+      ? requested
+      : new URL('/', origin);
+
+    if (destination.pathname !== '/auth' && !destination.pathname.startsWith('/auth/')) {
+      try {
+        await runOnFirstLoginCheck();
+      } catch (error) {
+        console.error('Account initialization failed:', error);
+      }
     }
-    router.push(href);
+    router.push(destination.href);
   };
 
   return (
@@ -26,7 +34,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
       emailOTP 
       navigate={navigateWithCallback}
       Link={Link}
-      social={{ providers: ['google'] }}
+      social={process.env.NEXT_PUBLIC_GOOGLE_AUTH_ENABLED === 'true' ? { providers: ['google'] } : undefined}
     >
       {children}
     </NeonAuthUIProvider>
