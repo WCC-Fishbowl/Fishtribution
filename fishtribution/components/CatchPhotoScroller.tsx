@@ -84,7 +84,7 @@ export default function CatchPhotoScroller({
                     <div key={photoKey} className="relative w-40 shrink-0">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
-                            src={`/api/files/catch_photos/${encodeURIComponent(photoKey)}`}
+                            src={`/api/files/${previewOnly ? "catch_previews" : "catch_photos"}/${encodeURIComponent(photoKey)}`}
                             alt={'Catch Photo'}
                             className="h-40 w-full rounded-lg object-cover"
                         />

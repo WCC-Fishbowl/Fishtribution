@@ -4,7 +4,7 @@ import { User } from "./User";
 
 export type CatchWithRelations = {
     catchRecord: Catch;
-    user: User;
+    user: Pick<User, "user_id" | "username" | "display_name">;
     fishTaxon: FishTaxon;
     imageKeys: string[];
 }

@@ -2,7 +2,6 @@ import { neon } from '@neondatabase/serverless';
 
 import { CatchWithRelations } from '@/types/CatchWithRelations';
 import { Catch } from '@/types/Catch';
-import { User } from '@/types/User';
 import { FishTaxon } from '@/types/FishTaxon';
 import { CatchWithRelationsSearch } from '@/types/CatchWithRelations';
 import { Point } from 'geojson';
@@ -153,16 +152,19 @@ export async function getCatchesWithRelations(
   ownerOnly = false,
 ): Promise<CatchWithRelations[]> {
   const catches = await sql`
-    SELECT catches.*
+    SELECT
+      catches.catch_id, catches.user_id, catches.taxon_id, catches.weight_kg, catches.length_cm,
+      catches.bait_or_lure, catches.caught_at, catches.created_at, catches.updated_at,
+      NULL AS pos, NULL AS deleted_at, NULL AS notes
     FROM catches
     JOIN users ON catches.user_id = users.user_id
     JOIN fish_taxa ON catches.taxon_id = fish_taxa.taxon_id
     LEFT JOIN user_settings ON user_settings.user_id = users.user_id
     WHERE (to_jsonb(catches)->>'deleted_at') IS NULL
-      AND (${ownerOnly}
-        AND catches.user_id = ${session?.user.id ?? null}::uuid
-        OR NOT ${ownerOnly}
-        AND (catches.user_id = ${session?.user.id ?? null}::uuid OR user_settings.profile_visibility = 'public'))
+      AND (
+        catches.user_id = ${session?.user.id ?? null}::uuid
+        OR (NOT ${ownerOnly}::boolean AND user_settings.profile_visibility = 'public')
+      )
       AND (
         ${params.searches}::text[] IS NULL
         OR EXISTS(
@@ -260,14 +262,8 @@ export async function getCatchesWithRelations(
     if (!user || !fishTaxon) continue;
 
     results.push({
-      catchRecord: {
-        ...catchRecord,
-        pos: null,
-        latitude: null,
-        longitude: null,
-        notes: null,
-      } as Catch,
-      user: user as User,
+      catchRecord: catchRecord as Catch,
+      user: user as CatchWithRelations['user'],
       fishTaxon: fishTaxon as FishTaxon,
       imageKeys: imageKeys.map((image) => image.s3_key),
     });
@@ -278,7 +274,10 @@ export async function getCatchesWithRelations(
 
 export async function getCatchById(catchId: string, session: Session | null): Promise<CatchWithRelations | null> {
   const data = await sql`
-    SELECT catches.*
+    SELECT
+      catches.catch_id, catches.user_id, catches.taxon_id, catches.weight_kg, catches.length_cm,
+      catches.bait_or_lure, catches.caught_at, catches.created_at, catches.updated_at,
+      NULL AS pos, NULL AS deleted_at, CASE WHEN catches.user_id = ${session?.user.id ?? null}::uuid THEN catches.notes END AS notes
     FROM catches
     LEFT JOIN user_settings ON user_settings.user_id = catches.user_id
     WHERE catches.catch_id = ${catchId}
@@ -316,14 +315,8 @@ export async function getCatchById(catchId: string, session: Session | null): Pr
   }
 
   return {
-    catchRecord: {
-      ...catchRecord,
-      pos: null,
-      latitude: null,
-      longitude: null,
-      notes: catchRecord.user_id === session?.user.id ? catchRecord.notes : null,
-    } as Catch,
-    user: user as User,
+    catchRecord: catchRecord as Catch,
+    user: user as CatchWithRelations['user'],
     fishTaxon: fishTaxon as FishTaxon,
     imageKeys: imageKeys.map((image) => image.s3_key),
   };
