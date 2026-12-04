@@ -25,7 +25,7 @@ export default function MapClient() {
 
     return (
     <div>
-      <FishCatchMap initialCenter={initialCenter} initialZoom={14} />
+      <FishCatchMap initialCenter={initialCenter} initialZoom={location ? 14 : 12} />
     </div>
   )
 }

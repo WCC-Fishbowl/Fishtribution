@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import mapboxgl from "mapbox-gl";
+import { DEMO_FISH_SPECIES } from "@/lib/demo-fish-species";
 import type { FishSpecies } from "@/lib/types/fishSpecies";
 import "mapbox-gl/dist/mapbox-gl.css";
 
@@ -12,9 +13,13 @@ export interface MapProps {
 }
 
 const DEFAULT_CENTER: [number, number] = [-83.75, 42.28];
-const TILE_BASE = "/api/fishTiles/{z}/{x}/{y}";
-const tileUrl = (filters = "") =>
-  `${window.location.origin}${TILE_BASE}${filters ? `?${filters}` : ""}`;
+const MAP_LAYERS = [
+  { id: "demo", route: "demoFishTiles", label: "Demonstration catches", color: "#0f766e", maxZoom: 14 },
+  { id: "fish", route: "fishTiles", label: "Your catches", color: "#c2410c", maxZoom: 22 },
+] as const;
+const tileUrl = (route: string, filters = "") =>
+  `${window.location.origin}/api/${route}/{z}/{x}/{y}${filters ? `?${filters}` : ""}`;
+const speciesKey = (item: FishSpecies) => item.scientific_name.trim().toLowerCase();
 
 export default function FishCatchMap({
   initialCenter = DEFAULT_CENTER,
@@ -24,14 +29,14 @@ export default function FishCatchMap({
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<mapboxgl.Map | null>(null);
   const speciesRef = useRef<Map<string, string>>(new Map());
-  const appliedFiltersRef = useRef("");
-  const [species, setSpecies] = useState<FishSpecies[]>([]);
+  const appliedFiltersRef = useRef({ demo: "", fish: "" });
+  const [species, setSpecies] = useState<FishSpecies[]>(DEMO_FISH_SPECIES);
   const [selectedTaxon, setSelectedTaxon] = useState("");
   const [dateStart, setDateStart] = useState("");
   const [dateEnd, setDateEnd] = useState("");
   const [timeStart, setTimeStart] = useState("");
   const [timeEnd, setTimeEnd] = useState("");
-  const [appliedFilters, setAppliedFilters] = useState("");
+  const [appliedFilters, setAppliedFilters] = useState({ demo: "", fish: "" });
   const [placeSearch, setPlaceSearch] = useState("");
   const [status, setStatus] = useState("");
   const [loadingSpecies, setLoadingSpecies] = useState(true);
@@ -52,7 +57,9 @@ export default function FishCatchMap({
       .then(data => {
         if (!Array.isArray(data.species)) throw new Error("Unexpected species response");
         speciesRef.current = new Map(data.species.map(item => [item.id, item.common_name]));
-        setSpecies(data.species);
+        const merged = new Map(DEMO_FISH_SPECIES.map(item => [speciesKey(item), item]));
+        for (const item of data.species) merged.set(speciesKey(item), item);
+        setSpecies([...merged.values()].sort((a, b) => a.common_name.localeCompare(b.common_name)));
       })
       .catch(error => {
         if (!controller.signal.aborted) setStatus(`Species list unavailable: ${String(error)}`);
@@ -79,41 +86,43 @@ export default function FishCatchMap({
     map.addControl(new mapboxgl.NavigationControl(), "top-right");
 
     map.on("load", () => {
-      map.addSource("fish", {
-        type: "vector",
-        tiles: [tileUrl(appliedFiltersRef.current)],
-        minzoom: 7,
-        maxzoom: 22,
-      });
-      map.addLayer({
-        id: "fish",
-        type: "circle",
-        source: "fish",
-        "source-layer": "fish",
-        paint: {
-          "circle-color": "#f25c32",
-          "circle-radius": ["interpolate", ["linear"], ["zoom"], 7, 3, 12, 6, 16, 10],
-          "circle-opacity": 0.85,
-          "circle-stroke-color": "#ffffff",
-          "circle-stroke-width": 1,
-        },
-      });
+      for (const layer of MAP_LAYERS) {
+        map.addSource(layer.id, {
+          type: "vector",
+          tiles: [tileUrl(layer.route, appliedFiltersRef.current[layer.id])],
+          minzoom: 7,
+          maxzoom: layer.maxZoom,
+        });
+        map.addLayer({
+          id: layer.id,
+          type: "circle",
+          source: layer.id,
+          "source-layer": layer.id,
+          paint: {
+            "circle-color": layer.color,
+            "circle-radius": ["interpolate", ["linear"], ["zoom"], 7, 2, 12, 4, 16, 8],
+            "circle-opacity": 0.85,
+            "circle-stroke-color": "#ffffff",
+            "circle-stroke-width": 1,
+          },
+        });
+        map.on("mouseenter", layer.id, () => { map.getCanvas().style.cursor = "pointer"; });
+        map.on("mouseleave", layer.id, () => { map.getCanvas().style.cursor = ""; });
+      }
 
-      map.on("mouseenter", "fish", () => { map.getCanvas().style.cursor = "pointer"; });
-      map.on("mouseleave", "fish", () => { map.getCanvas().style.cursor = ""; });
-      map.on("click", "fish", event => {
-        const feature = event.features?.[0];
+      map.on("click", event => {
+        const feature = map.queryRenderedFeatures(event.point, { layers: ["demo", "fish"] })[0];
         if (!feature || feature.geometry.type !== "Point") return;
-        const [featureLongitude, featureLatitude] = feature.geometry.coordinates;
-        if (!Number.isFinite(featureLongitude) || !Number.isFinite(featureLatitude)) return;
-        const anchoredLongitude = featureLongitude + 360 * Math.round((event.lngLat.lng - featureLongitude) / 360);
+        const [longitude, latitude] = feature.geometry.coordinates;
+        const anchoredLongitude = longitude + 360 * Math.round((event.lngLat.lng - longitude) / 360);
         const id = String(feature.properties?.taxon_id ?? "");
-        const name = speciesRef.current.get(id) || "Fish catch";
+        const demo = feature.layer?.id === "demo";
+        const name = (demo ? DEMO_FISH_SPECIES.find(item => item.id === id)?.common_name : speciesRef.current.get(id)) || "Fish catch";
+        const label = demo ? "Demonstration catch" : "Your catch";
         const date = String(feature.properties?.caught_at_local ?? "");
-        const message = date ? `${name}\nCaught: ${date} (Michigan time)` : name;
         new mapboxgl.Popup({ closeButton: true })
-          .setLngLat([anchoredLongitude, featureLatitude])
-          .setText(message)
+          .setLngLat([anchoredLongitude, latitude])
+          .setText(`${label} · ${name}${date ? ` · ${date} (Michigan time)` : ""}`)
           .addTo(map);
       });
     });
@@ -128,8 +137,10 @@ export default function FishCatchMap({
   useEffect(() => {
     appliedFiltersRef.current = appliedFilters;
     const map = mapRef.current;
-    const source = map?.getSource("fish") as mapboxgl.VectorTileSource | undefined;
-    source?.setTiles([tileUrl(appliedFilters)]);
+    for (const layer of MAP_LAYERS) {
+      const source = map?.getSource(layer.id) as mapboxgl.VectorTileSource | undefined;
+      source?.setTiles([tileUrl(layer.route, appliedFilters[layer.id])]);
+    }
   }, [appliedFilters]);
 
   function applyFilters() {
@@ -143,7 +154,13 @@ export default function FishCatchMap({
     if (dateEnd) params.set("dateEnd", dateEnd);
     if (timeStart) params.set("timeStart", timeStart);
     if (timeEnd) params.set("timeEnd", timeEnd);
-    setAppliedFilters(params.toString());
+    const fish = params.toString();
+    const selected = species.find(item => item.id === selectedTaxon);
+    if (selected) {
+      const demoSpecies = DEMO_FISH_SPECIES.find(item => speciesKey(item) === speciesKey(selected));
+      params.set("taxon", demoSpecies?.id ?? selectedTaxon);
+    }
+    setAppliedFilters({ fish, demo: params.toString() });
     setStatus("Map filters applied.");
   }
 
@@ -153,7 +170,7 @@ export default function FishCatchMap({
     setDateEnd("");
     setTimeStart("");
     setTimeEnd("");
-    setAppliedFilters("");
+    setAppliedFilters({ demo: "", fish: "" });
     setStatus("Map filters cleared.");
   }
 
@@ -209,6 +226,21 @@ export default function FishCatchMap({
             {filtersOpen ? "Hide filters" : "Show filters"}
           </button>
         </div>
+        <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs">
+          {MAP_LAYERS.map(layer => (
+            <span key={layer.id} className="inline-flex items-center gap-1.5">
+              <span aria-hidden="true" className="size-2 rounded-full" style={{ backgroundColor: layer.color }} />
+              {layer.label}
+            </span>
+          ))}
+        </div>
+        <button
+          type="button"
+          onClick={() => mapRef.current?.flyTo({ center: DEFAULT_CENTER, zoom: 12 })}
+          className="mt-2 text-xs font-medium text-teal-800 underline underline-offset-2"
+        >
+          Explore Ann Arbor demo
+        </button>
         {filtersOpen && <div id="fish-map-filter-panel" className="mt-3">
         <form className="mb-4 flex gap-2" onSubmit={searchLocation}>
           <label className="sr-only" htmlFor="fish-map-place">Search a place</label>
