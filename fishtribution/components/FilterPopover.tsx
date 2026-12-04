@@ -6,6 +6,7 @@ import Button from "@/components/Button";
 import TextInput from "@/components/TextInput";
 import { parseCatchSearch } from "@/lib/catch-search";
 import { XMarkIcon } from "@heroicons/react/24/outline";
+import type { FishSpecies } from "@/lib/types/fishSpecies";
 import { CatchWithRelationsSearch } from "@/types/CatchWithRelations";
 
 type FilterPopoverProps = React.HTMLAttributes<HTMLDivElement> & {
@@ -25,13 +26,25 @@ export default function FilterPopover({
     className = '',
     ...props
 }: FilterPopoverProps) {
-    const baseClasses = 'absolute right-0 top-full w-53 z-50 mt-2 mr-2 bg-white border-1 border-slate-300 rounded-md p-2 drop-shadow-md';
+    const baseClasses = 'absolute right-0 top-full w-[min(18rem,calc(100vw-3rem))] z-50 mt-2 mr-2 bg-white text-slate-900 border border-slate-500 rounded-md p-2 drop-shadow-md';
     const combinedClasses = `
         ${baseClasses}
         ${className}
     `.trim().replace(/\s+/g, ' ');
 
     const popoverRef = useRef<HTMLDivElement>(null);
+
+    const [species, setSpecies] = useState<FishSpecies[]>([]);
+
+    useEffect(() => {
+        if (!isOpen) return;
+        const controller = new AbortController();
+        fetch("/api/fishSpecies", { signal: controller.signal })
+            .then(async response => response.ok ? (await response.json()).species : [])
+            .then(items => { if (Array.isArray(items)) setSpecies(items); })
+            .catch(() => {});
+        return () => controller.abort();
+    }, [isOpen]);
 
     const [searchInput, setSearchInput] = useState("");
 
@@ -112,12 +125,29 @@ export default function FilterPopover({
                     </DropdownSelect>
                 </div>
 
+                <label className="text-xs font-semibold">
+                    Species
+                    <DropdownSelect fullWidth value={filters.taxon_id ?? ""}
+                        onChange={event => setFilters(previous => ({ ...previous, taxon_id: event.target.value || null }))}>
+                        <option value="">All species</option>
+                        {species.map(item => <option key={item.id} value={item.id}>{item.common_name}</option>)}
+                    </DropdownSelect>
+                </label>
+                <label className="text-xs font-semibold">
+                    On or after
+                    <input className="block w-full rounded border border-slate-500 p-1" type="date"
+                        value={filters.date_start ?? ""}
+                        max={filters.date_select ?? undefined}
+                        onChange={event => setFilters(previous => ({ ...previous, date_start: event.target.value || null }))} />
+                </label>
                 {/* Row 4: Date */}
                 <div className="flex flex-col w-full">
                     <p className="text-[11px] font-bold font-title ml-1">Before:</p>
-                    <div className="w-full h-8 border-1 border-slate-300 hover:bg-gray-100 rounded-md items-center p-1">
+                    <div className="w-full h-8 border-1 border-slate-500 hover:bg-gray-100 rounded-md items-center p-1">
                         <input
                             type="date"
+                            aria-label="Before date"
+                            min={filters.date_start ?? undefined}
                             className="w-full self-center appearance-none text-[11px]"
                             value={filters.date_select ?? ""}
                             onChange={(e) => setFilters((prev) => ({
@@ -129,12 +159,12 @@ export default function FilterPopover({
                 </div>
 
                 {/* Row 5: Time range */}
-                <div className="flex w-full items-center gap-1 border-1 border-slate-300 rounded-md p-1">
+                <div className="flex w-full items-center gap-1 border-1 border-slate-500 rounded-md p-1">
                     <div className="flex flex-col w-full">
                         <p className="text-[11px] font-bold font-title ml-1">From:</p>
                         <input
                             type="time"
-                            className="min-w-0 h-6 flex-1 text-xs border-slate-300 border-1 hover:bg-gray-100 rounded-sm"
+                            className="min-w-0 h-6 flex-1 text-xs border-slate-500 border-1 hover:bg-gray-100 rounded-sm"
                             value={filters.time_start_select ?? ""}
                             onChange={(e) => setFilters((prev) => ({
                                 ...prev,
@@ -147,7 +177,7 @@ export default function FilterPopover({
                         <p className="text-[11px] font-bold font-title ml-1">To:</p>
                         <input
                             type="time"
-                            className="min-w-0 h-6 flex-1 text-xs border-slate-300 border-1 hover:bg-gray-100 rounded-sm"
+                            className="min-w-0 h-6 flex-1 text-xs border-slate-500 border-1 hover:bg-gray-100 rounded-sm"
                             value={filters.time_end_select ?? ""}
                             onChange={(e) => setFilters((prev) => ({
                                 ...prev,

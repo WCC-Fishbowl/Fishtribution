@@ -57,3 +57,23 @@ test('last species class is included', () => {
   setScore(data, 21, 2, 0.8);
   assert.equal(suggestFish(data).scientificName, 'lota lota');
 });
+
+
+test('a fresh home filter preserves the selected species and both date bounds while resetting the page', () => {
+  const narrowed = parseCatchSearch('', { ...filters, taxon_id: '20000000-0000-4000-8000-000000000002',
+    date_start: '2026-11-01', date_select: '2026-12-01' });
+  assert.equal(narrowed.offset, 0);
+  assert.equal(narrowed.taxon_id, '20000000-0000-4000-8000-000000000002');
+  assert.equal(narrowed.date_start, '2026-11-01');
+  assert.equal(narrowed.date_select, '2026-12-01');
+});
+
+test('map requests accept a single viewer time zone and reject unsupported zones', async () => {
+  const { parseMapTileRequest } = await import('../lib/map-tile-request.ts');
+  const tile = { z: '14', x: '4380', y: '6064' };
+  const parse = query => parseMapTileRequest(tile, new URLSearchParams(query));
+  assert.equal(parse('timeZone=America%2FLos_Angeles&timeStart=23%3A30').filters.timeZone, 'America/Los_Angeles');
+  for (const query of ['timeZone=Not%2FAZone', 'timeZone=UTC&timeZone=UTC', 'timeZone=%2B05%3A00']) {
+    assert.equal(parse(query).status, 400);
+  }
+});

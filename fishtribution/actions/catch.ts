@@ -3,8 +3,7 @@
 import { z } from 'zod';
 import { authServer } from '@/lib/auth/guard';
 import { getCatchesWithRelations, provisionUser, submitCatch } from '@/lib/db';
-import type { CatchWithRelationsSearch } from '@/types/CatchWithRelations';
-import type { FeedType } from '@/app/(tabs)/home/client';
+import type { CatchWithRelationsSearch, FeedType } from '@/types/CatchWithRelations';
 import type { Point } from 'geojson';
 import type { CatchSubmission } from '@/types/Catch';
 
@@ -31,6 +30,8 @@ const searchSchema = z.object({
     bait_lure_select: z.string().max(150).nullable(),
     use_location: z.boolean(),
     date_select: z.iso.date().nullable(),
+    date_start: z.iso.date().nullish(),
+    taxon_id: z.uuid().nullish(),
     time_start_select: filterTime,
     time_end_select: filterTime,
     offset: z.number().int().nonnegative(),

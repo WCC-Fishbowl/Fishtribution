@@ -23,7 +23,7 @@ export default async function CatchPage({ params }: PageProps<'/catch/[id]'>) {
       <Link href="/home" className="text-text-link">Back to catches</Link>
       <header>
         <h1 className="font-title text-2xl font-bold">{record.common_name}</h1>
-        <p className="text-sm italic">{record.scientific_name}</p>
+        <Link className="text-sm italic text-text-link" href={`/taxon/${record.taxon_id}`}>{record.scientific_name}</Link>
       </header>
       <p>{date}</p>
       <dl className="grid grid-cols-2 gap-2 text-sm">

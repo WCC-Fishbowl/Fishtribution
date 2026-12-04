@@ -11,8 +11,8 @@ const EXTENT = 4096;
 const BUFFER = 64;
 const inflate = promisify(gunzip);
 
-type DemoRow = [longitude: number, latitude: number, species: number, localTime: string];
-type Point = { x: number; y: number; species: number; localTime: string };
+type DemoRow = [longitude: number, latitude: number, species: number, epochSeconds: number];
+type Point = { x: number; y: number; species: number; epochSeconds: number };
 type TileRequest = Exclude<ReturnType<typeof parseMapTileRequest>, Response>;
 
 let indexPromise: Promise<Map<number, Map<number, Point[]>>> | undefined;
@@ -23,9 +23,9 @@ async function buildIndex() {
   const index = new Map<number, Map<number, Point[]>>();
   for (let zoom = MIN_DATA_ZOOM; zoom <= MAX_DEMO_ZOOM; zoom++) index.set(zoom, new Map());
 
-  for (const [longitude, latitude, species, localTime] of rows) {
+  for (const [longitude, latitude, species, epochSeconds] of rows) {
     const radians = latitude * Math.PI / 180;
-    const point = { x: (longitude + 180) / 360, y: (1 - Math.asinh(Math.tan(radians)) / Math.PI) / 2, species, localTime };
+    const point = { x: (longitude + 180) / 360, y: (1 - Math.asinh(Math.tan(radians)) / Math.PI) / 2, species, epochSeconds };
     for (const [zoom, tiles] of index) {
       const width = 2 ** zoom;
       const x = point.x * width;
@@ -53,20 +53,23 @@ export async function getDemoTile({ z, x, y, filters }: TileRequest) {
   const points = (await indexPromise).get(z)?.get(x * width + y) ?? [];
   const taxa = new Set(filters.taxon);
   const features = [];
+  const { dateStart, dateEnd, timeStart, timeEnd, timeZone } = filters;
+  const overnight = timeStart && timeEnd && timeStart > timeEnd;
+  const formatLocal = dateStart || dateEnd || timeStart || timeEnd ? new Intl.DateTimeFormat("sv-SE", {
+    timeZone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+  }) : null;
   const occupied = z < 12 ? new Set<string>() : null;
 
   for (const point of points) {
     const species = DEMO_FISH_SPECIES[point.species];
     if (taxa.size && !taxa.has(species.id)) continue;
-    const date = point.localTime.slice(0, 10);
-    if (filters.dateStart && date < filters.dateStart || filters.dateEnd && date > filters.dateEnd) continue;
-
-    const time = point.localTime.slice(11);
-    const { timeStart, timeEnd } = filters;
-    const afterStart = !timeStart || time >= timeStart;
-    const beforeEnd = !timeEnd || time <= timeEnd;
-    const overnight = timeStart && timeEnd && timeStart > timeEnd;
-    if (!(overnight ? afterStart || beforeEnd : afterStart && beforeEnd)) continue;
+    if (formatLocal) {
+      const [date, time] = formatLocal.format(point.epochSeconds * 1000).split(" ");
+      if ((dateStart && date < dateStart) || (dateEnd && date > dateEnd)) continue;
+      const afterStart = !timeStart || time >= timeStart;
+      const beforeEnd = !timeEnd || time <= timeEnd;
+      if (!(overnight ? afterStart || beforeEnd : afterStart && beforeEnd)) continue;
+    }
 
     const tileX = Math.round((point.x * width - x) * EXTENT);
     const tileY = Math.round((point.y * width - y) * EXTENT);
@@ -78,7 +81,7 @@ export async function getDemoTile({ z, x, y, filters }: TileRequest) {
     features.push({
       type: 1,
       geometry: [[tileX, tileY]],
-      tags: { taxon_id: species.id, caught_at_local: point.localTime },
+      tags: { taxon_id: species.id, caught_at_epoch: point.epochSeconds },
     });
   }
 

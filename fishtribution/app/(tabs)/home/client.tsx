@@ -5,7 +5,7 @@ import { CatchTile } from '@/components/CatchCard';
 import { useRouter } from 'next/navigation';
 import type { Point } from 'geojson';
 import Link from 'next/link';
-import { ArrowLeftIcon, MagnifyingGlassIcon, PlusIcon } from '@heroicons/react/24/outline';
+import { MagnifyingGlassIcon, PlusIcon } from '@heroicons/react/24/outline';
 import { CatchWithRelations, CatchWithRelationsSearch, defaultCatchWithRelationsSearch } from '@/types/CatchWithRelations';
 import { searchCatches } from '@/actions/catch';
 import { runOnFirstLoginCheck } from '@/actions/account';
@@ -13,19 +13,21 @@ import { useLocationStore } from '@/stores/LocationStore';
 import FilterPopover from '@/components/FilterPopover';
 import Button from '@/components/Button';
 
-export type FeedType = "User" | "Local" | "Global";
+import type { FeedType } from "@/types/CatchWithRelations";
+import MapSelectPopover from "@/components/MapSelectPopover";
 
 const feeds: FeedType[] = ['User', 'Local', 'Global'];
 const pageSize = 20;
 
 type HomeClientProps = {
+  initialFeed: FeedType;
   catchesParam: CatchWithRelations[];
   signedIn: boolean;
   needsProvisioning: boolean;
 };
 
-export default function HomeClient({ catchesParam, signedIn, needsProvisioning }: HomeClientProps) {
-  const [selectedFeed, setSelectedFeed] = useState<FeedType>('User');
+export default function HomeClient({ catchesParam, initialFeed, signedIn, needsProvisioning }: HomeClientProps) {
+  const [selectedFeed, setSelectedFeed] = useState<FeedType>(initialFeed);
   const [catches, setCatches] = useState(catchesParam);
   const [isLoading, setIsLoading] = useState(false);
   const [filterMenuOpen, setFilterMenuOpen] = useState(false);
@@ -33,6 +35,8 @@ export default function HomeClient({ catchesParam, signedIn, needsProvisioning }
   const [filters, setFilters] = useState(defaultCatchWithRelationsSearch);
   const [error, setError] = useState('');
   const router = useRouter();
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [manualLocation, setManualLocation] = useState<Point | null>(null);
   const bottom = useRef<HTMLDivElement>(null);
   const searchId = useRef(0);
   const loadingMore = useRef(false);
@@ -40,7 +44,7 @@ export default function HomeClient({ catchesParam, signedIn, needsProvisioning }
   const appliedSearch = useRef({ feed: selectedFeed, filters, location: null as Point | null });
   const nextOffset = useRef(pageSize);
 
-  const fetchCatches = useCallback(async (feed: FeedType, query: CatchWithRelationsSearch, append = false) => {
+  const fetchCatches = useCallback(async (feed: FeedType, query: CatchWithRelationsSearch, append = false, chosenLocation?: Point) => {
     if (append && loadingMore.current) return;
     loadingMore.current = append;
     const request = ++searchId.current;
@@ -55,11 +59,11 @@ export default function HomeClient({ catchesParam, signedIn, needsProvisioning }
     try {
       const store = useLocationStore.getState();
       const location = feed !== 'Local' ? null : append ? appliedSearch.current.location :
-        store.location ?? await store.getLocation().catch(() => null);
+        chosenLocation ?? manualLocation ?? store.location ?? await store.getLocation().catch(() => null);
       if (request !== searchId.current) return;
       if (feed === 'Local' && !location) {
         failedSearch.current = { feed, query, append };
-        setError('Allow location access to view nearby catches.');
+        setError('Allow location access or select an area to view nearby catches.');
         return;
       }
       const results = await searchCatches(feed, location, query);
@@ -83,7 +87,7 @@ export default function HomeClient({ catchesParam, signedIn, needsProvisioning }
         setIsLoading(false);
       }
     }
-  }, []);
+  }, [manualLocation]);
 
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -115,16 +119,7 @@ export default function HomeClient({ catchesParam, signedIn, needsProvisioning }
     <div className="flex flex-col p-6 pb-6 font-sans">
       {/* Header */}
       <header className="grid grid-cols-[1fr_auto_1fr] items-center">
-        <div className="flex justify-self-start">
-          <button
-            type="button"
-            aria-label="Back"
-            className="h-9 w-9 text-brand-primary hover:text-brand-primary-light"
-            onClick={() => router.back()}
-          ><ArrowLeftIcon className="h-full w-full" /></button>
-        </div>
-
-        <h1 className="justify-self-center font-title text-2xl font-bold">
+        <h1 className="col-start-2 justify-self-center font-title text-2xl font-bold">
           {selectedFeed === 'User' ? 'Home' : 'Explore'}
         </h1>
 
@@ -159,23 +154,35 @@ export default function HomeClient({ catchesParam, signedIn, needsProvisioning }
           </span>
         </div>
       </header>
-      <div className="my-4 border-b border-zinc-200" />
+      <div className="my-4 border-b border-slate-400" />
 
       {/* Segmented control */}
-      <div className="flex items-center rounded-2xl bg-slate-50 p-1">
+      <div className="flex items-center rounded-2xl border border-slate-400 bg-slate-50 p-1">
         {feeds.map((feed) => (
           <button
             key={feed}
+            aria-pressed={selectedFeed === feed}
             onClick={() => void fetchCatches(feed, { ...appliedSearch.current.filters, offset: 0 })}
             className={`flex-1 rounded-xl px-3 py-2 text-xs font-bold ${
-              selectedFeed === feed ? 'bg-white text-neutral-800' : 'text-zinc-500'
+              selectedFeed === feed ? 'bg-white text-neutral-900 ring-1 ring-inset ring-slate-400' : 'text-zinc-500'
             }`}
           >{feed}</button>
         ))}
       </div>
 
+      {selectedFeed === 'Local' && (
+        <>
+          <Button className="mt-3 self-start" variant="outline" onClick={() => setPickerOpen(true)}>Choose local area</Button>
+          {pickerOpen && <MapSelectPopover isOpen
+            onClose={() => setPickerOpen(false)} selectedLocation={manualLocation}
+            setSelectedLocation={location => {
+              setManualLocation(location);
+              if (location) void fetchCatches('Local', { ...filters, offset: 0 }, false, location);
+            }} />}
+        </>
+      )}
       {/* Fish list */}
-      <div className="mt-6 grid grid-cols-2 gap-6">
+      <div className="mt-6 grid grid-cols-2 gap-3 sm:gap-6">
         {catches.map((catchRecord) => (
           <CatchTile
             key={catchRecord.catchRecord.catch_id}

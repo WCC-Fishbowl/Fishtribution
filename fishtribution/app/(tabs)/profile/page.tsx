@@ -1,6 +1,6 @@
 import Image from 'next/image';
 import Link from 'next/link';
-import { Cog8ToothIcon } from '@heroicons/react/24/outline';
+import { Cog8ToothIcon, MapPinIcon, PencilSquareIcon, UserCircleIcon } from '@heroicons/react/24/outline';
 import { authServer } from '@/lib/auth/guard';
 import { getCatchesWithRelations, getUserProfile } from '@/lib/db';
 import { defaultCatchWithRelationsSearch } from '@/types/CatchWithRelations';
@@ -23,17 +23,25 @@ export default async function ProfilePage() {
         </Link>
       </header>
       <section className="flex items-center gap-4 p-2.5">
-        <Image src="/betta.jpg" alt="" width={64} height={64}
-          className="h-16 w-16 shrink-0 rounded-full border border-rose-300 object-cover p-0.5" />
+        <Link href="/profile/edit#profile-photo" aria-label="Change profile photo" className="shrink-0 rounded-full">
+          {profile?.profile_image_key ? <Image unoptimized src="/api/profile/photo" alt="" width={64} height={64}
+            className="size-16 rounded-full border border-slate-400 object-cover" /> : <UserCircleIcon aria-hidden="true" className="size-16 text-slate-600" />}
+        </Link>
         <div className="min-w-0">
           <p className="truncate font-title text-xl font-medium">{profile?.display_name ?? profile?.username ?? session.user.name}</p>
           <p className="truncate text-xs text-zinc-600">{profile?.email ?? session.user.email}</p>
-          <Link href="/account/settings" className="text-xs text-text-link">Edit profile</Link>
+          <Link href="/profile/edit" className="mt-1 inline-flex items-center gap-1 text-xs text-text-link">
+            Edit profile <PencilSquareIcon aria-hidden="true" className="size-4" />
+          </Link>
+          {profile?.profile_location && <p className="mt-1 flex items-center gap-1 break-words text-sm">
+            <MapPinIcon aria-hidden="true" className="size-4 shrink-0" />{profile.profile_location}
+          </p>}
         </div>
       </section>
-      <Link href="/home" className="mt-8 flex h-24 overflow-hidden rounded-md shadow-md">
-        <Image unoptimized src={preview ? `/api/files/catch_previews/${encodeURIComponent(preview)}` : '/betta.jpg'}
-          alt="" width={128} height={96} className="h-24 w-32 shrink-0 object-cover" />
+      {profile?.description && <p className="whitespace-pre-wrap wrap-break-word px-2.5">{profile.description}</p>}
+      <Link href="/history" className="mt-8 flex h-24 overflow-hidden rounded-md shadow-md">
+        {preview && <Image unoptimized src={`/api/files/catch_previews/${encodeURIComponent(preview)}`}
+          alt="" width={128} height={96} className="h-24 w-32 shrink-0 object-cover" />}
         <span className="flex flex-1 items-center justify-center p-2 text-lg">Catch History</span>
       </Link>
     </div>

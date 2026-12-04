@@ -1,10 +1,13 @@
 'use server'
 
-import { deleteUser, deleteUserSettings, provisionUser, unlinkCatchesFromUser } from "@/lib/db";
+import { deleteUser, deleteUserSettings, provisionUser, saveUserProfile, unlinkCatchesFromUser } from "@/lib/db";
 import { auth } from "@/lib/auth/server";
 import { authServer } from "@/lib/auth/guard";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
+import { z } from "zod";
+
+const profileSchema = z.object({ description: z.string().trim().max(500), location: z.string().trim().max(100) });
 
 export async function handleAccountCreation() {
   const session = await authServer();
@@ -45,4 +48,13 @@ export async function handleAccountDeletion() {
 export async function runOnFirstLoginCheck() {
   const session = await authServer();
   if (session) await provisionUser(session);
+}
+
+export async function saveProfileDetails(description: string, location: string) {
+  const session = await authServer();
+  if (!session) throw new Error('Sign in to edit your profile.');
+  const profile = profileSchema.parse({ description, location });
+  await provisionUser(session);
+  await saveUserProfile(session, profile.description, profile.location);
+  revalidatePath('/profile');
 }

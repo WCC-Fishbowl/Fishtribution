@@ -13,6 +13,7 @@ import DateTimeSelect from "../../components/DateTimeSelect";
 import CatchPhotoScroller from "../../components/CatchPhotoScroller";
 import Link from 'next/link';
 import NumberInput from '../../components/NumberInput';
+import { UserCircleIcon } from '@heroicons/react/24/outline';
 import ImageInput from '@/components/ImageInput';
 import TaxonIDPopover from '@/components/TaxonIDPopover';
 import type { FishSpecies } from '@/lib/types/fishSpecies';
@@ -239,8 +240,7 @@ export default function LogCatchClient() {
                 <h1 className="font-title text-2xl font-bold">Log Catch</h1>
 
                 <Link href="/profile" aria-label="Profile" className="h-9 w-9 rounded-full border border-red-300 p-0.5">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src="/betta.jpg" alt="" className="h-full w-full rounded-full object-cover" />
+                    <UserCircleIcon className="h-full w-full text-slate-700" aria-hidden="true" />
                 </Link>
             </header>
 
@@ -278,16 +278,13 @@ export default function LogCatchClient() {
                     <h3 className="font-title text font-medium">
                         Identification
                     </h3>
-                    <Button fullWidth
-                        size="lg"
-                        type="button"
-                        className="mb-2"
-                        onClick={() => setTaxonPopoverOpen(true)}
-                        disabled={identifying}
-                        isError={taxonErr ? true : false}
-                    >{selectedTaxon ? selectedTaxon.scientific_name : "Select species"}</Button>
-                    <Button type="button" variant="outline" className="mb-2" onClick={identifyPhoto}
-                        disabled={!selectedPhotoId || identifying || species.length === 0}>Identify from photo</Button>
+                    <div className="mb-2 grid grid-cols-1 gap-2 min-[360px]:grid-cols-2">
+                        <Button type="button" variant="outline" onClick={identifyPhoto}
+                            disabled={!selectedPhotoId || identifying || species.length === 0}>Identify from photo</Button>
+                        <Button type="button" onClick={() => setTaxonPopoverOpen(true)}
+                            disabled={identifying} isError={taxonErr}>Select species</Button>
+                    </div>
+                    {selectedTaxon && <p className="mb-2 text-sm">{selectedTaxon.scientific_name}</p>}
                     {suggestion && <p className="mb-2 text-sm" role="status">
                         {suggestion.taxon.common_name} ({Math.round(suggestion.confidence * 100)}% confidence)
                         <Button type="button" variant="outline" size="sm" className="ml-2" onClick={() => {

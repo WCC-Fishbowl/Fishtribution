@@ -14,6 +14,10 @@ export const useLocationStore = create<LocationStore>((set, get) => ({
   watchId: null,
   getLocation: () =>
   new Promise<Point>((resolve, reject) => {
+    if (!navigator.geolocation) {
+      reject(new Error("Location is unavailable."));
+      return;
+    }
     navigator.geolocation.getCurrentPosition(
       (result) => {
         const location: Point = {

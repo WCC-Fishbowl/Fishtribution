@@ -5,9 +5,10 @@ import HomeClient from './client';
 
 export default async function HomePage() {
   const session = await authServer();
+  const initialFeed = session ? "User" : "Global";
   const [catches, settings] = await Promise.all([
-    getCatchesWithRelations(session, null, defaultCatchWithRelationsSearch),
+    getCatchesWithRelations(session, null, defaultCatchWithRelationsSearch, initialFeed),
     session ? getUserSettings(session) : [],
   ]);
-  return <HomeClient catchesParam={catches} signedIn={Boolean(session)} needsProvisioning={Boolean(session) && !settings.length} />;
+  return <HomeClient catchesParam={catches} initialFeed={initialFeed} signedIn={Boolean(session)} needsProvisioning={Boolean(session) && !settings.length} />;
 }

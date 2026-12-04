@@ -137,7 +137,32 @@ export async function getUserSettings(session: Session) {
 
 export async function getUserProfile(session: Session) {
   const [row] = await sql`
-    SELECT display_name, username, email FROM users WHERE user_id = ${session.user.id}
+    SELECT display_name, username, email, to_jsonb(users)->>'description' AS description,
+      to_jsonb(users)->>'profile_location' AS profile_location,
+      to_jsonb(users)->>'profile_image_key' AS profile_image_key,
+      to_jsonb(users) ? 'profile_image_key' AS photo_supported
+    FROM users WHERE user_id = ${session.user.id}
+  `;
+  return row;
+}
+
+export async function saveUserProfile(session: Session, description: string, location: string) {
+  await sql`UPDATE users SET description = ${description}, profile_location = NULLIF(${location}, ''), updated_at = NOW()
+    WHERE user_id = ${session.user.id}`;
+}
+
+export async function saveProfileImage(session: Session, key: string) {
+  await sql`UPDATE users SET profile_image_key = ${key}, updated_at = NOW() WHERE user_id = ${session.user.id}`;
+}
+
+export async function getTaxonDetails(id: string) {
+  const [row] = await sql`
+    SELECT common_name, scientific_name, description, (
+      SELECT s3_key FROM taxon_images WHERE taxon_id = fish_taxa.taxon_id ORDER BY rank NULLS LAST, image_id LIMIT 1
+    ) AS preview_key
+    FROM fish_taxa WHERE taxon_id = ${id}
+    AND regexp_replace(lower(scientific_name), '[^a-z0-9]', '', 'g') <> 'deletedfish'
+    AND regexp_replace(lower(common_name), '[^a-z0-9]', '', 'g') <> 'deletedfish'
   `;
   return row;
 }
@@ -153,7 +178,7 @@ export async function getCatchDetails(session: Session | null, catchId: string) 
     SELECT catches.caught_at, catches.length_cm, catches.weight_kg, catches.bait_or_lure,
       CASE WHEN catches.user_id = ${uid}::uuid THEN catches.notes END AS notes,
       COALESCE(catches.user_id = ${uid}::uuid, false) AS is_owner,
-      fish_taxa.common_name, fish_taxa.scientific_name,
+      fish_taxa.taxon_id, fish_taxa.common_name, fish_taxa.scientific_name,
       COALESCE((
         SELECT jsonb_agg(s3_key ORDER BY rank NULLS LAST, image_id)
         FROM catch_images WHERE catch_id = catches.catch_id
@@ -192,7 +217,8 @@ export async function getCatchesWithRelations(
       WHERE catch_id = catches.catch_id
       ORDER BY rank NULLS LAST, image_id
       LIMIT 1
-    ) AS "previewKey"
+    ) AS "previewKey",
+    (SELECT s3_key FROM taxon_images WHERE taxon_id = fish_taxa.taxon_id ORDER BY rank NULLS LAST, image_id LIMIT 1) AS "speciesPreviewKey"
     FROM catches
     JOIN users ON catches.user_id = users.user_id
     JOIN fish_taxa ON catches.taxon_id = fish_taxa.taxon_id
@@ -250,6 +276,11 @@ export async function getCatchesWithRelations(
           )`
         }
       ) AND (
+        (${params.taxon_id ?? null}::uuid IS NULL OR fish_taxa.taxon_id = ${params.taxon_id ?? null}::uuid)
+      ) AND (
+        ${params.date_start ?? null}::date IS NULL
+        OR catches.caught_at >= (${params.date_start ?? null}::date::timestamp AT TIME ZONE 'America/Detroit')
+      ) AND (
         ${params.date_select}::date IS NULL
         OR catches.caught_at < (${params.date_select}::date::timestamp AT TIME ZONE 'America/Detroit')
       ) AND (
@@ -274,6 +305,7 @@ export async function getCatchesWithRelations(
     user: row.user,
     fishTaxon: { ...row.fishTaxon, created_at: new Date(row.fishTaxon.created_at) },
     previewKey: row.previewKey,
+    speciesPreviewKey: row.speciesPreviewKey,
   }));
 }
 

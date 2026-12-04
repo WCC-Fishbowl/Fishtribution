@@ -1,6 +1,5 @@
 'use client';
 
-import RadioButton from './RadioButton';
 import Image from 'next/image';
 import { TrashIcon } from '@heroicons/react/24/solid';
 
@@ -27,24 +26,12 @@ export default function CatchPhotoScroller({ className, photos, selectedPhotoId,
             <div className={scrollerClasses}>
                 {photos.map((photo) => (
                     <div key={photo.id} className="relative w-40 shrink-0">
-                        <Image
-                            unoptimized
-                            width={160}
-                            height={160}
-                            src={photo.url}
-                            alt={'Catch Photo'}
-                            className="h-40 w-full rounded-lg object-cover"
-                        />
-                        <div className="absolute left-2 top-2">
-                            <RadioButton
-                                size="md"
-                                name="selectedPhoto"
-                                value={photo.id}
-                                checked={selectedPhotoId === photo.id}
-                                disabled={disabled}
-                                onChange={() => onSelect(photo.id)}
-                            />
-                        </div>
+                        <button type="button" disabled={disabled} onClick={() => onSelect(photo.id)}
+                            aria-label="Select catch photo" aria-pressed={selectedPhotoId === photo.id}
+                            className="block w-full rounded-lg aria-pressed:ring-2 aria-pressed:ring-emerald-700">
+                            <Image unoptimized width={160} height={160} src={photo.url} alt=""
+                                className="h-40 w-full rounded-lg object-cover" />
+                        </button>
                         <div className="absolute right-2 top-2">
                             <button
                                 type="button"

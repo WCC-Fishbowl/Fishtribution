@@ -19,6 +19,14 @@ const MAP_LAYERS = [
 ] as const;
 const tileUrl = (route: string, filters = "") =>
   `${window.location.origin}/api/${route}/{z}/{x}/{y}${filters ? `?${filters}` : ""}`;
+const speciesColors = ["#0969a2", "#a02c61", "#066c56", "#875a00", "#623bab", "#a84316", "#344268"];
+const speciesColor = (name: string) => {
+  const hash = [...name].reduce((value, letter) => (value * 31 + letter.charCodeAt(0)) >>> 0, 0);
+  return speciesColors[hash % speciesColors.length];
+};
+const speciesPaint = (items: FishSpecies[]): mapboxgl.Expression | string => items.length
+  ? ["match", ["get", "taxon_id"], ...items.flatMap(item => [item.id, speciesColor(speciesKey(item))]), "#344268"]
+  : "#344268";
 const speciesKey = (item: FishSpecies) => item.scientific_name.trim().toLowerCase();
 
 export default function FishCatchMap({
@@ -31,6 +39,7 @@ export default function FishCatchMap({
   const speciesRef = useRef<Map<string, string>>(new Map());
   const appliedFiltersRef = useRef({ demo: "", fish: "" });
   const [species, setSpecies] = useState<FishSpecies[]>(DEMO_FISH_SPECIES);
+  const [heatmap, setHeatmap] = useState(false);
   const [selectedTaxon, setSelectedTaxon] = useState("");
   const [dateStart, setDateStart] = useState("");
   const [dateEnd, setDateEnd] = useState("");
@@ -85,6 +94,7 @@ export default function FishCatchMap({
     mapSizeObserver.observe(mapContainerRef.current);
     map.addControl(new mapboxgl.NavigationControl(), "top-right");
 
+    const localDate = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
     map.on("load", () => {
       for (const layer of MAP_LAYERS) {
         map.addSource(layer.id, {
@@ -99,11 +109,24 @@ export default function FishCatchMap({
           source: layer.id,
           "source-layer": layer.id,
           paint: {
-            "circle-color": layer.color,
+            "circle-color": speciesPaint(layer.id === "demo" ? DEMO_FISH_SPECIES : []),
             "circle-radius": ["interpolate", ["linear"], ["zoom"], 7, 2, 12, 4, 16, 8],
             "circle-opacity": 0.85,
-            "circle-stroke-color": "#ffffff",
-            "circle-stroke-width": 1,
+            "circle-stroke-color": layer.color,
+            "circle-stroke-width": 2,
+          },
+        });
+        map.addLayer({
+          id: `${layer.id}-heat`,
+          type: "heatmap",
+          source: layer.id,
+          "source-layer": layer.id,
+          layout: { visibility: "none" },
+          paint: {
+            "heatmap-radius": ["interpolate", ["linear"], ["zoom"], 7, 10, 15, 26],
+            "heatmap-opacity": 0.75,
+            "heatmap-color": ["interpolate", ["linear"], ["heatmap-density"],
+              0, "rgba(255,255,255,0)", 0.3, layer.color, 1, layer.id === "demo" ? "#073d76" : "#8c172b"],
           },
         });
         map.on("mouseenter", layer.id, () => { map.getCanvas().style.cursor = "pointer"; });
@@ -119,10 +142,12 @@ export default function FishCatchMap({
         const demo = feature.layer?.id === "demo";
         const name = (demo ? DEMO_FISH_SPECIES.find(item => item.id === id)?.common_name : speciesRef.current.get(id)) || "Fish catch";
         const label = demo ? "Demonstration catch" : "Your catch";
-        const date = String(feature.properties?.caught_at_local ?? "");
+        const epochSeconds = feature.properties?.caught_at_epoch;
+        const date = typeof epochSeconds === "number" && Number.isFinite(epochSeconds)
+          ? localDate.format(epochSeconds * 1000) : "";
         new mapboxgl.Popup({ closeButton: true })
           .setLngLat([anchoredLongitude, latitude])
-          .setText(`${label} · ${name}${date ? ` · ${date} (Michigan time)` : ""}`)
+          .setText(`${label} · ${name}${date ? ` · ${date}` : ""}`)
           .addTo(map);
       });
     });
@@ -133,6 +158,22 @@ export default function FishCatchMap({
       map.remove();
     };
   }, [longitude, latitude, initialZoom, token]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    const updateStyle = () => {
+      if (!map.getLayer("fish")) return;
+      map.setPaintProperty("fish", "circle-color", speciesPaint(species));
+      for (const { id } of MAP_LAYERS) {
+        map.setLayoutProperty(id, "visibility", heatmap ? "none" : "visible");
+        map.setLayoutProperty(`${id}-heat`, "visibility", heatmap ? "visible" : "none");
+      }
+    };
+    updateStyle();
+    map.on("load", updateStyle);
+    return () => { map.off("load", updateStyle); };
+  }, [heatmap, species, longitude, latitude, initialZoom, token]);
 
   useEffect(() => {
     appliedFiltersRef.current = appliedFilters;
@@ -150,6 +191,9 @@ export default function FishCatchMap({
     }
     const params = new URLSearchParams();
     if (selectedTaxon) params.append("taxon", selectedTaxon);
+    if (dateStart || dateEnd || timeStart || timeEnd) {
+      params.set("timeZone", new Intl.DateTimeFormat().resolvedOptions().timeZone);
+    }
     if (dateStart) params.set("dateStart", dateStart);
     if (dateEnd) params.set("dateEnd", dateEnd);
     if (timeStart) params.set("timeStart", timeStart);
@@ -241,6 +285,19 @@ export default function FishCatchMap({
         >
           Explore Ann Arbor demo
         </button>
+        <button type="button" aria-pressed={heatmap} className="ml-3 mt-2 rounded border border-slate-500 px-2 py-1 text-xs"
+          onClick={() => setHeatmap(value => !value)}>{heatmap ? "Show markers" : "Show heatmap"}</button>
+        {heatmap ? <p className="mt-2 text-xs">Stronger shading indicates more catches.</p> : (
+          <details className="mt-2 text-xs">
+            <summary className="cursor-pointer">Species colors</summary>
+            <ul className="mt-1 grid max-h-32 grid-cols-2 gap-1 overflow-y-auto">
+              {species.map(item => <li key={item.id} className="flex items-center gap-1">
+                <span aria-hidden="true" className="size-2 shrink-0 rounded-full" style={{ backgroundColor: speciesColor(speciesKey(item)) }} />
+                {item.common_name}
+              </li>)}
+            </ul>
+          </details>
+        )}
         {filtersOpen && <div id="fish-map-filter-panel" className="mt-3">
         <form className="mb-4 flex gap-2" onSubmit={searchLocation}>
           <label className="sr-only" htmlFor="fish-map-place">Search a place</label>
@@ -284,7 +341,6 @@ export default function FishCatchMap({
               <input type="time" value={timeEnd} onChange={event => setTimeEnd(event.target.value)} className="mt-1 w-full rounded-md border border-slate-300 px-1 py-2 text-sm" />
             </label>
           </div>
-          <p className="text-xs text-slate-500">Date and time filters use Michigan local time.</p>
           <div className="flex gap-2">
             <button type="button" onClick={applyFilters} className="flex-1 rounded-md bg-emerald-700 px-3 py-2 text-sm font-semibold text-white">Apply filters</button>
             <button type="button" onClick={resetFilters} className="rounded-md border border-slate-300 px-3 py-2 text-sm font-medium">Clear</button>

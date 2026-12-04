@@ -7,7 +7,10 @@ export type CatchWithRelations = {
     user: Pick<User, "username" | "display_name">;
     fishTaxon: FishTaxon;
     previewKey: string | null;
+    speciesPreviewKey?: string | null;
 }
+
+export type FeedType = "User" | "Local" | "Global";
 
 export type CatchWithRelationsSearch = {
     searches: string[] | null;
@@ -16,6 +19,8 @@ export type CatchWithRelationsSearch = {
     bait_lure_select: string | null;
     use_location: boolean;
     date_select: string | null;
+    date_start?: string | null;
+    taxon_id?: string | null;
     time_start_select: string | null;
     time_end_select: string | null;
     offset: number;

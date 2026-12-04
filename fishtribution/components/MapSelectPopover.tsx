@@ -19,7 +19,7 @@ export default function MapSelectPopover({
     className='',
     ...props
 }: MapSelectPopoverProps) {
-    const baseClasses = 'fixed inset-x-3 inset-y-[max(1rem,env(safe-area-inset-bottom))] sm:inset-20 z-50 flex flex-col gap-2 items-center justify-evenly mt-2 mr-2 bg-white border-1 border-gray-400 rounded-md p-2 drop-shadow-md';
+    const baseClasses = 'fixed inset-x-3 inset-y-[max(1rem,env(safe-area-inset-bottom))] sm:inset-20 z-[60] flex flex-col gap-2 items-center justify-evenly mt-2 mr-2 bg-white border-1 border-gray-400 rounded-md p-2 drop-shadow-md';
     const combinedClasses = `
         ${baseClasses}
         ${className}
