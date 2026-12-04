@@ -1,23 +1,12 @@
 import { neon } from "@neondatabase/serverless";
 import { NextRequest } from "next/server";
-import { z } from "zod";
+import { MIN_DATA_ZOOM, parseMapTileRequest } from "@/lib/map-tile-request";
 import { authServer } from "@/lib/auth/guard";
 
 export const runtime = "nodejs";
 
-const MAX_ZOOM = 22;
-const MIN_DATA_ZOOM = 7;
 const EXTENT = 4096;
 const BUFFER = 64;
-const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
-
-const querySchema = z.object({
-  taxon: z.array(z.uuid()).max(50),
-  dateStart: z.iso.date().optional(),
-  dateEnd: z.iso.date().optional(),
-  timeStart: z.string().regex(TIME_PATTERN).optional(),
-  timeEnd: z.string().regex(TIME_PATTERN).optional(),
-});
 
 let softDeletePromise: Promise<boolean> | undefined;
 
@@ -38,12 +27,6 @@ function hasSoftDeleteColumn(): Promise<boolean> {
     });
   }
   return softDeletePromise;
-}
-
-function readTileCoordinate(value: string): number | null {
-  if (!/^(0|[1-9]\d{0,8})$/.test(value)) return null;
-  const coordinate = Number(value);
-  return Number.isSafeInteger(coordinate) ? coordinate : null;
 }
 
 function byteaToUint8Array(value: unknown): Uint8Array {
@@ -73,42 +56,9 @@ export async function GET(
   request: NextRequest,
   context: RouteContext<"/api/fishTiles/[z]/[x]/[y]">
 ) {
-  const routeParams = await context.params;
-  const z = readTileCoordinate(routeParams.z);
-  const x = readTileCoordinate(routeParams.x);
-  const y = readTileCoordinate(routeParams.y);
-
-  if (z === null || x === null || y === null || z > MAX_ZOOM || x >= 2 ** z || y >= 2 ** z) {
-    return Response.json({ error: "Invalid tile coordinates" }, { status: 400 });
-  }
-
-  const allowedKeys = new Set(["taxon", "dateStart", "dateEnd", "timeStart", "timeEnd"]);
-  const params = request.nextUrl.searchParams;
-  if ([...params.keys()].some(key => !allowedKeys.has(key))) {
-    return Response.json({ error: "Unsupported filter parameter" }, { status: 400 });
-  }
-
-  const scalarFilters = ["dateStart", "dateEnd", "timeStart", "timeEnd"];
-  if (scalarFilters.some(key => params.getAll(key).length > 1)) {
-    return Response.json({ error: "Duplicate filter parameter" }, { status: 400 });
-  }
-
-  const parsed = querySchema.safeParse({
-    taxon: params.getAll("taxon"),
-    dateStart: params.get("dateStart") ?? undefined,
-    dateEnd: params.get("dateEnd") ?? undefined,
-    timeStart: params.get("timeStart") ?? undefined,
-    timeEnd: params.get("timeEnd") ?? undefined,
-  });
-
-  if (!parsed.success) {
-    return Response.json({ error: "Invalid map filters" }, { status: 400 });
-  }
-
-  const filters = parsed.data;
-  if (filters.dateStart && filters.dateEnd && filters.dateEnd < filters.dateStart) {
-    return Response.json({ error: "End date precedes start date" }, { status: 400 });
-  }
+  const parsed = parseMapTileRequest(await context.params, request.nextUrl.searchParams);
+  if (parsed instanceof Response) return parsed;
+  const { z, x, y, filters } = parsed;
 
   if (z < MIN_DATA_ZOOM) {
     return new Response(null, { status: 204, headers: cacheHeaders });
