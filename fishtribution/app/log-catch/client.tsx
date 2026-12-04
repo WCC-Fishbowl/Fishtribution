@@ -2,7 +2,7 @@
 
 import { ArrowLeftIcon } from '@heroicons/react/24/outline';
 
-import { redirect, useRouter } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 
 import React, { useEffect, useRef, useState } from 'react';
 
@@ -17,12 +17,8 @@ import ImageInput from '@/components/ImageInput';
 import { FishTaxon, FishTaxa } from '@/types/FishTaxon';
 import { Point } from 'geojson';
 import MapSelectPopover from '@/components/MapSelectPopover';
-import { Catch } from '@/types/Catch';
+import type { CatchSubmission } from '@/types/Catch';
 import { createCatch } from '@/actions/catch';
-
-type LogCatchClientProps = {
-    user_id: string;
-}
 
 type LoadStatus = 'loading' | 'ready' | 'error'
 
@@ -31,7 +27,7 @@ type ClassificationResult = {
     probability: number;
 }
 
-export default function LogCatchClient({ user_id }: LogCatchClientProps) {
+export default function LogCatchClient() {
     const router = useRouter();
 
     const [mapSelectPopoverOpen, setMapSelectPopoverOpen] = useState(false);
@@ -45,6 +41,11 @@ export default function LogCatchClient({ user_id }: LogCatchClientProps) {
     const [photos, setPhotos] = useState<{ id: string, file: File }[]>([]);
     const [selectedPhoto, setSelectedPhoto] = useState<string | null>(null);
     
+    const savingRef = useRef(false);
+    const pendingCatchId = useRef<string>(null);
+    const savedPhotoIds = useRef(new Set<string>());
+    const [saving, setSaving] = useState(false);
+    const [savedCatchId, setSavedCatchId] = useState<string | null>(null);
     const [submissionErrMsg, setSubmissionErrMsg] = useState<string | null>(null);
     const [taxonErr, setTaxonErr] = useState<boolean>(false);
     const [caughtAtErr, setCaughtAtErr] = useState<boolean>(false);
@@ -58,9 +59,6 @@ export default function LogCatchClient({ user_id }: LogCatchClientProps) {
     const [aiSelectedTaxon, setAiSelectedTaxon] = useState<FishTaxon | null>(null);
     const [aiSelected, setAiSelected] = useState<FishTaxon | null>(null);
     const [aiError, setAiError] = useState<string | null>(null);  // Error message when AI fails
-
-    // Check for AI error (fish not in database) - requires resolution before submission
-    const hasAiError = aiSelected === null && classificationResult !== null;
 
     useEffect(() => {
         const worker = new Worker(
@@ -154,73 +152,62 @@ export default function LogCatchClient({ user_id }: LogCatchClientProps) {
 
             <div className="my-4 border-b border-zinc-200" />
 
-            <form onSubmit={async (e: React.SubmitEvent<HTMLFormElement>) => {
-                e.preventDefault();
+            <form onSubmit={async (event: React.SubmitEvent<HTMLFormElement>) => {
+                event.preventDefault();
+                if (savingRef.current) return;
 
-                // Clear AI error message when user manually selects a species from dropdown
-                if (hasAiError && selectedTaxon !== null) {
-                    setSubmissionErrMsg(null);
-                    setAiSelectedTaxon(selectedTaxon);  // Accept manual selection as the valid choice
+                const date = new Date(caughtAt);
+                const validDate = Number.isFinite(date.getTime());
+                setTaxonErr(!selectedTaxon);
+                setCaughtAtErr(!validDate);
+                if (!selectedTaxon || !validDate) {
+                    setSubmissionErrMsg(!selectedTaxon ? 'Identification Required' : 'Date & Time Required');
+                    return;
                 }
 
-                // Validation: only clear errors if BOTH required fields have valid values
-                // This ensures error messages persist until user fills in missing data
-                const hasValidTaxon = selectedTaxon !== null;
-                const hasValidCaughtAt = caughtAt !== '';
-                
-                if (hasValidTaxon && hasValidCaughtAt) {
-                    setSubmissionErrMsg(null);
-                    setTaxonErr(false);
-                    setCaughtAtErr(false);
-                } else {
-                    // Show appropriate error for missing required field(s)
-                    if (!selectedTaxon) {
-                        setSubmissionErrMsg("Identification Required");
-                        setTaxonErr(true);
-                        setCaughtAtErr(false);
-                    } else if (!caughtAt) {
-                        setSubmissionErrMsg("Date & Time Required");
-                        setTaxonErr(false);
-                        setCaughtAtErr(true);
+                savingRef.current = true;
+                setSaving(true);
+                setSubmissionErrMsg(null);
+                let catchId = savedCatchId;
+                try {
+                    if (!catchId) {
+                        pendingCatchId.current ??= crypto.randomUUID();
+                        catchId = await createCatch({
+                            catch_id: pendingCatchId.current,
+                            taxon_id: selectedTaxon.taxon_id,
+                            pos: selectedLocation,
+                            length_cm: length,
+                            weight_kg: weight,
+                            bait_or_lure: baitOrLure,
+                            notes,
+                            caught_at: date,
+                        } satisfies CatchSubmission);
+                        setSavedCatchId(catchId);
                     }
-                }
-                            
-                // Only allow submission if not in AI error state (fish not in database)
-                if (!hasAiError && selectedTaxon && caughtAt) {
-                    const submission: Catch = {
-                        catch_id: crypto.randomUUID(),
-                        taxon_id: selectedTaxon.taxon_id,
-                        user_id: user_id,
-                        pos: selectedLocation,
-                        length_cm: length,
-                        weight_kg: weight,
-                        bait_or_lure: baitOrLure,
-                        notes: notes,
-                        caught_at: new Date(caughtAt),
-                        created_at: new Date(),
-                        updated_at: new Date(),
-                        deleted_at: null,
-                    }
-
-                    await createCatch(submission);
 
                     for (const photo of photos) {
+                        if (savedPhotoIds.current.has(photo.id)) continue;
                         const formData = new FormData();
-                        formData.append("file", photo.file);
-                        formData.append("catchId", submission.catch_id);
-
-                        const res = await fetch("/api/upload", {method: "POST", body: formData, });
-
-                        if (!res.ok) {
-                            const error = await res.json();
-                            console.error("Upload failed:", res.status, error);
-                            throw new Error(error.error || "Failed to upload images");
-                        }
+                        formData.set('file', photo.file);
+                        formData.set('catchId', catchId);
+                        formData.set('imageId', photo.id);
+                        const response = await fetch('/api/upload', { method: 'POST', body: formData });
+                        if (!response.ok) throw new Error('Upload failed.');
+                        savedPhotoIds.current.add(photo.id);
                     }
-                    
-                    redirect('/home');
+
+                    router.replace('/home');
+                    router.refresh();
+                } catch {
+                    setSubmissionErrMsg(catchId
+                        ? 'Catch saved. Retry to upload the remaining photos.'
+                        : 'Could not save the catch. Try again.');
+                } finally {
+                    setSaving(false);
+                    savingRef.current = false;
                 }
             }}>
+                <fieldset disabled={saving || Boolean(savedCatchId)}>
                 <CatchPhotoScroller
                     className="my-4 justify-center"
                     editPhotos={photos}
@@ -337,11 +324,6 @@ export default function LogCatchClient({ user_id }: LogCatchClientProps) {
                                         <p className="text-sm font-medium text-red-800">
                                             <strong>AI Error:</strong> The AI identified a fish but couldn&apos;t find its species in our database.
                                         </p>
-                                        {submissionErrMsg && (
-                                            <p className="text-xs text-red-700 mt-2">
-                                                {submissionErrMsg}
-                                            </p>
-                                        )}
                                     </div>
                                 )}
 
@@ -479,6 +461,8 @@ export default function LogCatchClient({ user_id }: LogCatchClientProps) {
                     value={notes ? notes : ""}
                     onChange={(e) => setNotes(e.target.value ? e.target.value : null)}
                 />
+                </fieldset>
+                {submissionErrMsg && <p role="alert" className="my-2 text-sm text-red-700">{submissionErrMsg}</p>}
                 <div className="flex gap-4">
                     <Button
                         className="flex-1"
@@ -491,8 +475,9 @@ export default function LogCatchClient({ user_id }: LogCatchClientProps) {
                     <Button
                         className="flex-1"
                         type="submit"
+                        disabled={saving}
                     >
-                        Submit
+                        {saving ? 'Saving…' : savedCatchId ? 'Retry photo upload' : 'Submit'}
                     </Button>
                 </div>
             </form>

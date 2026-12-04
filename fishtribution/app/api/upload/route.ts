@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { Files } from "files-sdk";
 import { neon } from "files-sdk/neon";
 import sharp from "sharp";
+import { createHash } from "node:crypto";
 import { authServer } from "@/lib/auth/guard";
 import { z } from "zod";
 import { ownsCatch, uploadCatchImage } from "@/lib/db";
@@ -21,7 +22,10 @@ export async function POST(req: NextRequest) {
     const formData = await req.formData();
     const file = formData.get("file");
     const catchId = z.uuid().safeParse(formData.get("catchId"));
-    if (!catchId.success) return NextResponse.json({ error: "Invalid catch ID" }, { status: 400 });
+    const imageId = z.uuid().safeParse(formData.get("imageId") ?? crypto.randomUUID());
+    if (!catchId.success || !imageId.success) {
+      return NextResponse.json({ error: "Invalid catch or image ID" }, { status: 400 });
+    }
 
     // 2. Validation
     if (!(file instanceof File) || file.size === 0) return NextResponse.json({ error: "No file" }, { status: 400 });
@@ -48,8 +52,7 @@ export async function POST(req: NextRequest) {
       .toBuffer();
 
     // 4. Generate key
-    const ext = ".jpg";
-    const key = `${crypto.randomUUID()}${ext}`;
+    const key = `${createHash("sha256").update(catchId.data).update(imageId.data).update(buffer).digest("hex")}.jpg`;
 
     // 5. Upload primary
     await photoFiles.upload(key, resized, {
@@ -64,7 +67,7 @@ export async function POST(req: NextRequest) {
     await previewFiles.upload(key, preview, { contentType: "image/jpeg" });
 
     // 7. Create DB record (Postgres/Neon)
-    const result = await uploadCatchImage(session, catchId.data, key, file.size, metadata.width, metadata.height);
+    const result = await uploadCatchImage(session, catchId.data, key, file.size, metadata.width, metadata.height, imageId.data);
 
     if (!result.length) return NextResponse.json({ error: "Catch not found" }, { status: 404 });
 
