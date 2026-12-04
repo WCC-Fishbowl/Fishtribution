@@ -36,6 +36,11 @@ console.log(
 
 const sql = neon(process.env.DATABASE_URL!);
 
+export async function isAdmin(session: Session) {
+  const [row] = await sql`SELECT 1 FROM users WHERE user_id = ${session.user.id} AND role = 'admin'`;
+  return Boolean(row);
+}
+
 export async function getTestData() {
   const data = await sql`SELECT * FROM test_table;`;
   return data;
@@ -370,6 +375,15 @@ export async function submitCatch(session: Session, submission: Catch,) {
   `
 
   return data[0];
+}
+
+export async function canUploadTaxonImage(session: Session, taxonId: string) {
+  const [row] = await sql`
+    SELECT 1 FROM fish_taxa
+    WHERE taxon_id = ${taxonId}
+      AND EXISTS (SELECT 1 FROM users WHERE user_id = ${session.user.id} AND role = 'admin')
+  `;
+  return Boolean(row);
 }
 
 export async function uploadTaxonImage(
