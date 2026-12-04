@@ -151,6 +151,15 @@ export async function getCatchesWithRelations(
   params: CatchWithRelationsSearch,
   ownerOnly = false,
 ): Promise<CatchWithRelations[]> {
+  let timeZone = 'America/Detroit';
+  if (params.time_zone) {
+    try {
+      timeZone = new Intl.DateTimeFormat('en-US', { timeZone: params.time_zone }).resolvedOptions().timeZone;
+    } catch {
+      throw new Error('Unknown time zone.');
+    }
+  }
+  const localTime = sql`date_trunc('minute', catches.caught_at AT TIME ZONE ${timeZone}::text)::time`;
   const catches = await sql`
     SELECT
       catches.catch_id, catches.user_id, catches.taxon_id, catches.weight_kg, catches.length_cm,
@@ -196,6 +205,7 @@ export async function getCatchesWithRelations(
         )
       ) AND (
         ${params.bait_lure_select}::text IS NULL
+        OR (${params.bait_lure_select}::text = 'unknown' AND NULLIF(catches.bait_or_lure, '') IS NULL)
         OR catches.bait_or_lure = ${params.bait_lure_select}
       ) AND (
         ${user_loc == null
@@ -214,23 +224,21 @@ export async function getCatchesWithRelations(
           )`
         }
       ) AND (
-        ${params.date_select}::date IS NULL
-        OR catches.caught_at < ${params.date_select}
+        ${params.taxon_id ?? null}::uuid IS NULL OR catches.taxon_id = ${params.taxon_id ?? null}::uuid
       ) AND (
-        (
-          ${params.time_start_select}::time IS NULL
-          OR ${params.time_end_select}::time IS NULL
-        ) OR (
-          ${params.time_start_select} <= ${params.time_end_select}
-          AND catches.caught_at >= ${params.time_start_select}
-          AND catches.caught_at <= ${params.time_end_select}
-        ) OR (
-          ${params.time_start_select} > ${params.time_end_select}
-          AND (
-            catches.caught_at >= ${params.time_start_select}
-            OR catches.caught_at <= ${params.time_end_select}
-          )
-        )
+        ${params.date_start ?? null}::date IS NULL
+        OR catches.caught_at >= (${params.date_start ?? null}::date::timestamp AT TIME ZONE ${timeZone}::text)
+      ) AND (
+        ${params.date_select}::date IS NULL
+        OR catches.caught_at < (${params.date_select}::date::timestamp AT TIME ZONE ${timeZone}::text)
+      ) AND (
+        CASE
+          WHEN ${params.time_start_select}::time > ${params.time_end_select}::time THEN
+            ${localTime} >= ${params.time_start_select}::time OR ${localTime} <= ${params.time_end_select}::time
+          ELSE
+            (${params.time_start_select}::time IS NULL OR ${localTime} >= ${params.time_start_select}::time)
+            AND (${params.time_end_select}::time IS NULL OR ${localTime} <= ${params.time_end_select}::time)
+        END
       )
     ORDER BY catches.caught_at DESC, catches.catch_id
     LIMIT 20

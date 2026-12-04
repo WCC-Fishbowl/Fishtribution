@@ -15,7 +15,10 @@ export type CatchWithRelationsSearch = {
     user_searches: string[] | null;
     bait_lure_select: string | null;
     use_location: boolean;
-    date_select: string | null;
+    date_select: string | null
+    date_start?: string | null
+    taxon_id?: string | null
+    time_zone?: string;
     time_start_select: string | null;
     time_end_select: string | null;
     offset: number;
