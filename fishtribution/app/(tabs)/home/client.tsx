@@ -32,7 +32,7 @@ type HomeClientProps = {
 };
 
 export default function HomeClient({ catchesParam }: HomeClientProps) {
-  const [selectedFeed, setSelectedFeed] = useState<"User" | "Local" | "Global">('User')
+  const [selectedFeed, setSelectedFeed] = useState<"User" | "Local" | "Global">('Global')
   const [catches, setCatches] = useState(catchesParam);
   const [isLoading, setIsLoading] = useState(false);
   const [filterMenuOpen, setFilterMenuOpen] = useState(false);
