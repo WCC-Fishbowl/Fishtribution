@@ -176,7 +176,7 @@ export async function GET(
           ) AS geom,
           c.catch_id::text AS catch_id,
           c.taxon_id::text AS taxon_id,
-          to_char(c.caught_at AT TIME ZONE 'America/Detroit', 'YYYY-MM-DD HH24:MI') AS caught_at_local
+          c.caught_at AS caught_at
         FROM catches AS c
         CROSS JOIN bounds
         WHERE ${conditions.join(" AND ")}

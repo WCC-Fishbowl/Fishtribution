@@ -114,8 +114,15 @@ export default function FishCatchMap({
         const anchoredLongitude = featureLongitude + 360 * Math.round((event.lngLat.lng - featureLongitude) / 360);
         const id = String(feature.properties?.taxon_id ?? "");
         const name = speciesRef.current.get(id) || "Fish catch";
-        const date = String(feature.properties?.caught_at_local ?? "");
-        const message = date ? `${name}\nCaught: ${date} (Michigan time)` : name;
+        const date = feature.properties?.caught_at ? new Date(feature.properties.caught_at) : null;
+        console.log(date);
+
+        const date_fmt = new Intl.DateTimeFormat('en-US', {
+          dateStyle: 'medium',
+          timeStyle: 'short', 
+        });
+
+        const message = date ? `${name}\n${date_fmt.format(date)}` : name;
         new mapboxgl.Popup({ closeButton: true })
           .setLngLat([anchoredLongitude, featureLatitude])
           .setText(message)

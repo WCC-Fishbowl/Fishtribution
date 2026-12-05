@@ -133,3 +133,7 @@ body {
   min-height: 0 !important;
   width: 100% !important;
 }
+
+.mapboxgl-popup-content {
+  white-space: pre-line;
+}
