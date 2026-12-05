@@ -19,20 +19,20 @@ export function useSearchCatches() {
 
     async function search(feed: FeedType, user_loc: Point | null, isAuthenticated: boolean) {
       if ((feed === "User" && !isAuthenticated) || (feed === "Local" && !user_loc)) return null;
-      return searchCatches(feed, user_loc, filters, setFilters);
+      return searchCatches(feed, user_loc, filters);
     }
 
     return { filters, setFilters, search };
 }
 
-const feeds: FeedType[] = ['User', 'Local', 'Global'];
+const feeds: FeedType[] = ['Global', 'Local', 'User'];
 
 type HomeClientProps = {
     catchesParam: CatchWithRelations[] | null;
 };
 
 export default function HomeClient({ catchesParam }: HomeClientProps) {
-  const [selectedFeed, setSelectedFeed] = useState<"User" | "Local" | "Global">('User')
+  const [selectedFeed, setSelectedFeed] = useState<"User" | "Local" | "Global">('Global')
   const [catches, setCatches] = useState(catchesParam);
   const [isLoading, setIsLoading] = useState(false);
   const [filterMenuOpen, setFilterMenuOpen] = useState(false);
@@ -150,6 +150,7 @@ export default function HomeClient({ catchesParam }: HomeClientProps) {
               setIsLoading(true);
               try {
                 setSelectedFeed(feed);
+                setFilters(prev => ({ ...prev, offset: 0 }));
                 const results = await search(feed, userLoc, !!catchesParam);
                 setCatches(results);
               } finally {
