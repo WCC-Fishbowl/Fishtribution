@@ -28,7 +28,7 @@ export function useSearchCatches() {
 const feeds: FeedType[] = ['User', 'Local', 'Global'];
 
 type HomeClientProps = {
-    catchesParam: CatchWithRelations[] | null;
+    catchesParam: (CatchWithRelations & { taxonImageKey: string | null })[] | null;
 };
 
 export default function HomeClient({ catchesParam }: HomeClientProps) {
