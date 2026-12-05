@@ -19,7 +19,7 @@ export function useSearchCatches() {
 
     async function search(feed: FeedType, user_loc: Point | null, isAuthenticated: boolean) {
       if ((feed === "User" && !isAuthenticated) || (feed === "Local" && !user_loc)) return null;
-      return searchCatches(feed, user_loc, filters, setFilters);
+      return searchCatches(feed, user_loc, filters);
     }
 
     return { filters, setFilters, search };
