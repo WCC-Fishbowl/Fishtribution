@@ -41,6 +41,7 @@ export default function CatchPhotoScroller({
                             src={URL.createObjectURL(photo.file)}
                             alt={'Catch Photo'}
                             className="h-40 w-full rounded-lg object-cover"
+                            onClick={() => setSelectedPhoto?.(photo.id)}
                         />
                         <div className="absolute left-2 top-2">
                             <RadioButton
