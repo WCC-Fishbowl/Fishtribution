@@ -150,6 +150,7 @@ export default function HomeClient({ catchesParam }: HomeClientProps) {
               setIsLoading(true);
               try {
                 setSelectedFeed(feed);
+                setFilters(prev => ({ ...prev, offset: 0 }));
                 const results = await search(feed, userLoc, !!catchesParam);
                 setCatches(results);
               } finally {
