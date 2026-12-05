@@ -7,7 +7,7 @@ import { ArrowLeftIcon } from "@heroicons/react/24/solid";
 import { CatchWithRelations } from "@/types/CatchWithRelations";
 
 interface CatchClientProps {
-    catchData: CatchWithRelations | null;
+    catchData: CatchWithRelations & { taxonImageKey: string | null } | null;
 }
 
 export default function CatchClient({ catchData }: CatchClientProps) {
@@ -42,24 +42,42 @@ export default function CatchClient({ catchData }: CatchClientProps) {
             {catchData ? (
                 <div className="flex flex-col gap-4">
                     <div className="flex flex-col items-center">
-                        <p className="font-title text-xl font-bold">
-                            {catchData.fishTaxon.common_name}
-                        </p>
-                        <p className="font-title text-sm italic">
-                            {catchData.fishTaxon.scientific_name}
-                        </p>
-                        <p className="font-title text-sm text-zinc-500">
-                            {`Caught by: ${catchData.user.username} ・ ${catchData.catchRecord.caught_at.toLocaleDateString()}`}
-                        </p>
-
                         <CatchPhotoScroller
                             className="my-4 justify-center"
                             viewPhotos={catchData.imageKeys}
                         />
-
-                        <p className="font-title text-md text-zinc-500 text-center">
-                            {`${catchData.fishTaxon.description ?? `${catchData.fishTaxon.scientific_name} is a species of fish.`}`}
+                        <p className="font-title text-sm text-zinc-500">
+                            {`Caught by: ${catchData.user.username} ・ ${catchData.catchRecord.caught_at.toLocaleDateString()}`}
                         </p>
+                        
+                        <div
+                            className="flex flex-col items-center rounded-md border-2 border-zinc-200 bg-zinc-100 w-full"
+                            onClick={() => router.push(`/taxon/${catchData.fishTaxon.taxon_id}`)}
+                        >
+                            <p className="font-title text-xl font-bold">
+                                {catchData.fishTaxon.common_name}
+                            </p>
+                            <p className="font-title text-sm italic">
+                                {catchData.fishTaxon.scientific_name}
+                            </p>
+
+                            {/* eslint-disable @next/next/no-img-element */}
+                            <img
+                                src={catchData.taxonImageKey
+                                    ? `/api/files/taxon_photos/${encodeURIComponent(catchData.taxonImageKey)}`
+                                    : "/betta.jpg"
+                                }
+                                alt={catchData.fishTaxon.common_name}
+                                className="my-4 h-48 w-48 rounded-md object-cover"
+                            />
+
+                            <p className="font-title text-md text-zinc-500 text-center">
+                                {`${catchData.fishTaxon.description
+                                    ? `${catchData.fishTaxon.description.substring(0, 150)}...`
+                                    : `${catchData.fishTaxon.scientific_name} is a species of fish.`
+                                }`}
+                            </p>
+                        </div>
                     </div>
 
                     <div>
