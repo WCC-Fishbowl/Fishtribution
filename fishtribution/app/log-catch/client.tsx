@@ -148,6 +148,7 @@ export default function LogCatchClient({ user_id }: LogCatchClientProps) {
                             throw new Error(error.error || "Failed to upload images");
                         }
                     }
+                    router.replace("/home");
                 }
             }}>
                 <TaxonIDPopover
