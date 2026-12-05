@@ -265,6 +265,64 @@ export async function getCatchesWithRelations(
   return results;
 }
 
+export async function getCatchById(catchId: string): Promise<CatchWithRelations | null> {
+  const data = await sql`
+    SELECT *
+    FROM catches
+    WHERE catch_id = ${catchId};
+  `;
+  
+  if (!data || data.length === 0) {
+    return null;
+  }
+
+  const catchRecord = data[0];
+
+  const [user] = await sql`
+    SELECT *
+    FROM users
+    WHERE user_id = ${catchRecord.user_id};
+  `;
+
+  const [fishTaxon] = await sql`
+    SELECT *
+    FROM fish_taxa
+    WHERE taxon_id = ${catchRecord.taxon_id};
+  `;
+
+  const imageKeys = await sql`
+    SELECT s3_key
+    FROM catch_images
+    WHERE catch_id = ${catchRecord.catch_id}
+    ORDER BY image_id;
+  `;
+
+  if (!user || !fishTaxon) {
+    return null;
+  }
+
+  return {
+    catchRecord: catchRecord as Catch,
+    user: user as User,
+    fishTaxon: fishTaxon as FishTaxon,
+    imageKeys: imageKeys.map((image) => image.s3_key),
+  };
+}
+
+export async function getTaxonById(taxonId: string): Promise<FishTaxon | null> {
+  const data = await sql`
+    SELECT *
+    FROM fish_taxa
+    WHERE taxon_id = ${taxonId};
+  `;
+  
+  if (!data || data.length === 0) {
+    return null;
+  }
+
+  return data[0] as FishTaxon;
+}
+
 export async function submitCatch(session: Session, submission: Catch,) {
   console.log('[Catch Upload] User ID:', session.user.id);
 
