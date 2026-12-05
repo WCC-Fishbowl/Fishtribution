@@ -25,7 +25,7 @@ export function useSearchCatches() {
     return { filters, setFilters, search };
 }
 
-const feeds: FeedType[] = ['User', 'Local', 'Global'];
+const feeds: FeedType[] = ['Global', 'Local', 'User'];
 
 type HomeClientProps = {
     catchesParam: CatchWithRelations[] | null;
