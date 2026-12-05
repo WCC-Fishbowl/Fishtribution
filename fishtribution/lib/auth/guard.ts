@@ -3,6 +3,8 @@ export async function authServer(redirect_on_fail = false) {
   const { auth } = await import("./server");
   const { redirect } = await import("next/navigation");
 
+  const { connection } = await import("next/server");
+  await connection();
   const { data: session } = await auth.getSession();
 
   if (!session && redirect_on_fail) {

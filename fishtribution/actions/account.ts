@@ -1,10 +1,13 @@
 'use server'
 
-import { checkIfUserExists, deleteUser, deleteUserSettings, insertNewUser, insertUserSettings, unlinkCatchesFromUser } from "@/lib/db";
+import { deleteUser, deleteUserSettings, provisionUser, saveUserProfile, unlinkCatchesFromUser } from "@/lib/db";
 import { auth } from "@/lib/auth/server";
 import { authServer } from "@/lib/auth/guard";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
+import { z } from "zod";
+
+const profileSchema = z.object({ description: z.string().trim().max(500), location: z.string().trim().max(100).nullable() });
 
 export async function handleAccountCreation() {
   const session = await authServer();
@@ -14,8 +17,7 @@ export async function handleAccountCreation() {
   }
 
   try {
-    await insertNewUser(session, session.user.name, session.user.email);
-    await insertUserSettings(session);
+    await provisionUser(session);
   } catch (error) {
     console.error("Failed to populate app tables on creation:", error);
     throw new Error("Account initialization failed.");
@@ -45,14 +47,14 @@ export async function handleAccountDeletion() {
 
 export async function runOnFirstLoginCheck() {
   const session = await authServer();
-  if (!session) { return };
+  if (session) await provisionUser(session);
+}
 
-  try {
-    if (!(await checkIfUserExists(session))) {
-        handleAccountCreation();
-    }
-  } catch (error) {
-    console.error("Failed to check if account exists:", error);
-    throw new Error("Could not complete account check.");
-  }
+export async function saveProfileDetails(description: string, location: string | null) {
+  const session = await authServer();
+  if (!session) throw new Error('Sign in to edit your profile.');
+  const profile = profileSchema.parse({ description, location });
+  await provisionUser(session);
+  await saveUserProfile(session, profile.description, profile.location);
+  revalidatePath('/profile');
 }

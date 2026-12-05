@@ -14,3 +14,7 @@ export type Catch = {
     updated_at: Date
     deleted_at: Date | null
 }
+
+export type CatchSubmission = Pick<Catch,
+    'catch_id' | 'taxon_id' | 'pos' | 'length_cm' | 'weight_kg' | 'bait_or_lure' | 'notes' | 'caught_at'
+>;
