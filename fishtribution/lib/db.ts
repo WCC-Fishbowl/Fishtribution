@@ -309,6 +309,20 @@ export async function getCatchById(catchId: string): Promise<CatchWithRelations 
   };
 }
 
+export async function getTaxonById(taxonId: string): Promise<FishTaxon | null> {
+  const data = await sql`
+    SELECT *
+    FROM fish_taxa
+    WHERE taxon_id = ${taxonId};
+  `;
+  
+  if (!data || data.length === 0) {
+    return null;
+  }
+
+  return data[0] as FishTaxon;
+}
+
 export async function submitCatch(session: Session, submission: Catch,) {
   console.log('[Catch Upload] User ID:', session.user.id);
 
