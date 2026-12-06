@@ -1,5 +1,12 @@
 import { neon } from '@neondatabase/serverless';
 
+import { CatchWithRelations } from '@/types/CatchWithRelations';
+import { Catch } from '@/types/Catch';
+import { User } from '@/types/User';
+import { FishTaxon } from '@/types/FishTaxon';
+import { CatchWithRelationsSearch } from '@/types/CatchWithRelations';
+import { Point } from 'geojson';
+
 export type Session = {
   user: {
     id: string
@@ -21,6 +28,11 @@ export type Session = {
     updatedAt: Date
   }
 }
+
+console.log(
+  "DATABASE_URL configured:",
+  Boolean(process.env.DATABASE_URL)
+);
 
 const sql = neon(process.env.DATABASE_URL!);
 
@@ -105,5 +117,283 @@ export async function getUserSettings(session: Session) {
   const uid = session.user.id;
   const data = await sql`SELECT * FROM user_settings WHERE user_id = ${uid}`;
 
+  return data;
+}
+
+export async function getUserProfile(session: Session) {
+  const uid = session.user.id;
+  const data = await sql`SELECT display_name, username, email, description, role, created_at FROM users WHERE user_id = ${uid}`;
+
+  return data;
+}
+
+export async function getOtherUserProfile(userId: string) {
+  const data = await sql`SELECT display_name, role, created_at FROM users WHERE user_id = ${userId}`;
+
+  return data;
+}
+
+export async function getMostRecentCatchForUser(session: Session) {
+  const uid = session.user.id;
+  const data = await sql`
+    SELECT catch_id
+    FROM catches
+    WHERE user_id = ${uid}
+    ORDER BY caught_at DESC
+    LIMIT 1
+  `;
+
+  return data;
+}
+
+export async function getCatchesWithRelations(
+  session: Session | null,
+  user_loc: Point | null,
+  params: CatchWithRelationsSearch,
+): Promise<CatchWithRelations[]> {
+  const catches = await sql`
+    SELECT catches.*
+    FROM catches
+    JOIN users ON catches.user_id = users.user_id
+    JOIN fish_taxa ON catches.taxon_id = fish_taxa.taxon_id
+    WHERE
+      (
+        ${params.searches}::text[] IS NULL
+        OR EXISTS(
+          SELECT 1
+          FROM unnest(${params.searches}::text[]) AS term
+          WHERE
+            fish_taxa.common_name ILIKE '%' || term || '%'
+            OR fish_taxa.scientific_name ILIKE '%' || term || '%'
+            OR users.username ILIKE '%' || term || '%'
+            OR users.display_name ILIKE '%' || term || '%'
+        )
+      ) AND (
+        ${params.taxon_searches}::text[] IS NULL
+        OR EXISTS (
+          SELECT 1
+          FROM unnest(${params.taxon_searches}::text[]) AS term
+          WHERE
+            fish_taxa.common_name ILIKE '%' || term || '%'
+            OR fish_taxa.scientific_name ILIKE '%' || term || '%'
+        )
+      ) AND (
+        ${params.user_searches}::text[] IS NULL
+        OR EXISTS (
+          SELECT 1
+          FROM unnest(${params.user_searches}::text[]) AS term
+          WHERE
+            users.username ILIKE '%' || term || '%'
+            OR users.display_name ILIKE '%' || term || '%'
+        )
+        ${session ? sql`OR users.user_id = ${session.user.id}` : sql``}
+      ) AND (
+        ${params.bait_lure_select}::text IS NULL
+        OR catches.bait_or_lure = ${params.bait_lure_select}
+      ) AND (
+        ${user_loc == null
+          ? sql`TRUE`
+          : sql`catches.pos IS NOT NULL
+          AND ST_DWithin(
+            catches.pos,
+            ST_SetSRID(
+              ST_MakePoint(
+                ${user_loc.coordinates[0]},
+                ${user_loc.coordinates[1]}
+              ),
+              4326
+            )::geography,
+            15000
+          )`
+        }
+      ) AND (
+        ${params.date_select}::date IS NULL
+        OR catches.caught_at < ${params.date_select}
+      ) AND (
+        (
+          ${params.time_start_select}::time IS NULL
+          OR ${params.time_end_select}::time IS NULL
+        ) OR (
+          ${params.time_start_select} <= ${params.time_end_select}
+          AND catches.caught_at >= ${params.time_start_select}
+          AND catches.caught_at <= ${params.time_end_select}
+        ) OR (
+          ${params.time_start_select} > ${params.time_end_select}
+          AND (
+            catches.caught_at >= ${params.time_start_select}
+            OR catches.caught_at <= ${params.time_end_select}
+          )
+        )
+      )
+    ORDER BY catches.caught_at DESC, catches.catch_id
+    LIMIT 20
+    OFFSET ${params.offset};
+  `;
+
+  const results: CatchWithRelations[] = [];
+
+  for (const catchRecord of catches) {
+    const [user] = await sql`
+      SELECT *
+      FROM users
+      WHERE user_id = ${catchRecord.user_id};
+    `;
+
+    const [fishTaxon] = await sql`
+      SELECT *
+      FROM fish_taxa
+      WHERE taxon_id = ${catchRecord.taxon_id};
+    `;
+
+    const imageKeys = await sql`
+      SELECT s3_key
+      FROM catch_images
+      WHERE catch_id = ${catchRecord.catch_id}
+      ORDER BY image_id;
+    `;
+
+    if (!user || !fishTaxon) continue;
+
+    results.push({
+      catchRecord: catchRecord as Catch,
+      user: user as User,
+      fishTaxon: fishTaxon as FishTaxon,
+      imageKeys: imageKeys.map((image) => image.s3_key),
+    });
+  }
+
+  return results;
+}
+
+export async function submitCatch(session: Session, submission: Catch,) {
+  console.log('[Catch Upload] User ID:', session.user.id);
+
+  const user = await sql`
+    SELECT user_id
+    FROM users
+    WHERE email = ${"fake@email.com"}
+  `;
+
+  console.log('[Catch Upload] User with fake@email.com:', user);
+
+  const data = await sql`
+    INSERT INTO catches (
+      catch_id,
+      taxon_id,
+      user_id,
+      pos,
+      length_cm,
+      weight_kg,
+      bait_or_lure,
+      notes,
+      caught_at,
+      created_at,
+      updated_at,
+      deleted_at
+    )
+    VALUES (
+      ${submission.catch_id},
+      ${submission.taxon_id},
+      ${session.user.id},
+      ${submission.pos
+        ? sql`ST_SetSRID(ST_GeomFromGeoJSON(${JSON.stringify(submission.pos)}), 4326)`
+        : null
+      },
+      ${submission.length_cm},
+      ${submission.weight_kg},
+      ${submission.bait_or_lure},
+      ${submission.notes},
+      ${submission.caught_at},
+      ${submission.created_at},
+      ${submission.updated_at},
+      ${submission.deleted_at}
+    )
+    RETURNING *;
+  `
+
+  return data[0];
+}
+
+export async function uploadTaxonImage(
+  session: Session,
+  taxonId: string,
+  key: string,
+  fileSize: number,
+  width?: number,
+  height?: number,
+) {
+  const uid = session.user.id;
+  const data = await sql`
+    INSERT INTO taxon_images (taxon_id, s3_key, width, height, file_size)
+    SELECT ${taxonId}, ${key}, ${width ?? null}, ${height ?? null}, ${fileSize}
+    WHERE EXISTS (
+      SELECT 1
+      FROM fish_taxa
+      WHERE taxon_id = ${taxonId}
+    ) AND EXISTS (
+      SELECT 1
+      FROM users
+      WHERE user_id = ${uid}
+      AND role = 'admin'
+    )
+    RETURNING image_id;
+  `;
+
+  return data;
+}
+
+export async function uploadCatchImage(
+  session: Session,
+  catchId: string,
+  key: string,
+  fileSize: number,
+  width?: number,
+  height?: number,
+) {
+  const uid = session.user.id;
+  const data = await sql`
+    INSERT INTO catch_images (catch_id, s3_key, width, height, file_size)
+    SELECT ${catchId}, ${key}, ${width ?? null}, ${height ?? null}, ${fileSize}
+    WHERE EXISTS (
+      SELECT 1
+      FROM catches
+      WHERE catch_id = ${catchId}
+        AND user_id = ${uid}
+    )
+    RETURNING image_id;
+  `;
+  
+  if (!data || data.length === 0) {
+    throw new Error("Unauthorized or invalid taxon ID.");
+  }
+
+  return data;
+}
+
+export async function getImageKeyForTaxon(
+  taxonId: string,
+  rank?: number
+) {
+  const data = await sql`
+    SELECT s3_key, rank
+    FROM taxon_images
+    WHERE taxon_id = ${taxonId}
+    AND (rank = ${rank} OR rank IS NULL);
+  `;
+  
+  return data;
+}
+
+export async function getImageKeyForCatch(
+  catchId: string,
+  rank?: number
+) {
+  const data = await sql`
+    SELECT s3_key, rank
+    FROM catch_images
+    WHERE catch_id = ${catchId}
+    AND (rank = ${rank} OR rank IS NULL);
+  `;
+  
   return data;
 }
