@@ -269,9 +269,11 @@ export default function LogCatchClient({ user_id }: LogCatchClientProps) {
                         }}
                     >
                         <option value="">Select a species</option>
-                        {FishTaxa.entries().map(([index, fish]) => (
-                            <option key={index} value={index}>{fish.common_name}</option>
-                        ))}
+                        {[...FishTaxa.entries()]
+                            .sort(([, a], [, b]) => a.common_name.localeCompare(b.common_name))
+                            .map(([index, fish]) => (
+                                <option key={index} value={index}>{fish.common_name}</option>
+                            ))}
                     </DropdownSelect>
 
                 </div>
