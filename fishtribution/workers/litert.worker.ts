@@ -46,11 +46,14 @@ self.onmessage = async (e: MessageEvent<InMsg>) => {
       gpuInput.delete();
 
       const cpuOut = await results[0].moveTo('wasm');
+      const typedArr = cpuOut.toTypedArray();
       let output: number[] = [];
-      if (cpuOut.toTypedArray().byteLength > 0) {
-        // Handle both Float32Array and other typed arrays
-        const typedArr = cpuOut.toTypedArray();
-        output = Array.from(typedArr);
+      if (typedArr.byteLength > 0) {
+        if (typedArr instanceof BigInt64Array || typedArr instanceof BigUint64Array) {
+          output = Array.from(typedArr, (v) => Number(v));
+        } else {
+          output = Array.from(typedArr);
+        }
       }
       cpuOut.delete();
       for (const t of results.slice(1)) t.delete();
@@ -85,9 +88,12 @@ self.onmessage = async (e: MessageEvent<InMsg>) => {
         }
       }
 
+      const transfer: Transferable[] =
+        typedArr.buffer.byteLength > 0 ? [typedArr.buffer] : [];
+
       self.postMessage(
         { type: 'result', id: msg.id, output: filteredResults },
-        { transfer: [output.buffer] }
+        { transfer }
       );
     }
   } catch (err) {
