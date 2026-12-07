@@ -18,9 +18,6 @@ export default async function ProfilePage() {
     <div className="mx-auto flex w-full max-w-lg flex-col p-4 font-sans">
       <header className="grid grid-cols-[1fr_auto_1fr] items-center border-b border-zinc-200 pb-2">
         <h1 className="col-start-2 font-title text-2xl font-bold">My Profile</h1>
-        <Link href="/settings" aria-label="Settings" className="justify-self-end p-2.5">
-          <Cog8ToothIcon className="h-6 w-6 text-sky-950" />
-        </Link>
       </header>
       <section className="flex items-center gap-4 p-2.5">
         <Link href="/profile/edit#profile-photo" aria-label="Change profile photo" className="shrink-0 rounded-full">
@@ -38,8 +35,12 @@ export default async function ProfilePage() {
           </p>}
         </div>
       </section>
+      <label className="block text-sm gap-2 font-medium"> Bio
+      <div className="rounded-md shadow-md ">
       {profile?.description && <p className="whitespace-pre-wrap wrap-break-word px-2.5">{profile.description}</p>}
-      <Link href="/history" className="mt-8 flex h-24 overflow-hidden rounded-md shadow-md">
+      </div>
+      </label>
+      <Link href="/history" className="mt-8 flex h-24 overflow-hidden rounded-md shadow-[6px_8px_4px_0px_rgba(0,0,0,0.25)]">
         {preview && <Image unoptimized src={`/api/files/catch_previews/${encodeURIComponent(preview)}`}
           alt="" width={128} height={96} className="h-24 w-32 shrink-0 object-cover" />}
         <span className="flex flex-1 items-center justify-center p-2 text-lg">Catch History</span>
