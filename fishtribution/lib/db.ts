@@ -374,11 +374,14 @@ export async function getCatchById(catchId: string): Promise<CatchWithRelations 
     return null;
   }
 
+  const mappedImageKeys = imageKeys.map((image) => image.s3_key);
+
   return {
     catchRecord: catchRecord as Catch,
     user: user as User,
     fishTaxon: fishTaxon as FishTaxon,
-    imageKeys: imageKeys.map((image) => image.s3_key),
+    imageKeys: mappedImageKeys,
+    previewKey: mappedImageKeys[0] ?? null,
   };
 }
 

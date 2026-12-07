@@ -3,12 +3,16 @@ import { FishTaxon } from "./FishTaxon";
 import { User } from "./User";
 
 export type CatchWithRelations = {
-    catchRecord: Pick<Catch, "catch_id" | "caught_at" | "length_cm" | "weight_kg">;
+    catchRecord: Pick<
+      Catch,
+      "catch_id" | "caught_at" | "length_cm" | "weight_kg" | "bait_or_lure" | "notes"
+    >;
     user: Pick<User, "username" | "display_name">;
     fishTaxon: FishTaxon;
     previewKey: string | null;
     speciesPreviewKey?: string | null;
-}
+    imageKeys?: string[]; // Make optional so getCatchesWithRelations doesn't need it
+  };
 
 export type FeedType = "User" | "Local" | "Global";
 
