@@ -46,12 +46,47 @@ self.onmessage = async (e: MessageEvent<InMsg>) => {
       gpuInput.delete();
 
       const cpuOut = await results[0].moveTo('wasm');
-      const output = cpuOut.toTypedArray().slice(); // copy out before freeing
+      let output: number[] = [];
+      if (cpuOut.toTypedArray().byteLength > 0) {
+        // Handle both Float32Array and other typed arrays
+        const typedArr = cpuOut.toTypedArray();
+        output = Array.from(typedArr);
+      }
       cpuOut.delete();
       for (const t of results.slice(1)) t.delete();
 
+      // Interpret output as class logits, apply softmax to get probabilities
+      const numClasses = output.length;
+      if (numClasses === 0) {
+        self.postMessage({ type: 'result', id: msg.id, output: [] });
+        return;
+      }
+
+      const expValues: number[] = [];
+      let maxVal = -Infinity;
+      for (let i = 0; i < numClasses; i++) {
+        if (output[i] > maxVal) maxVal = output[i];
+      }
+      
+      for (let i = 0; i < numClasses; i++) {
+        expValues.push(Math.exp(output[i] - maxVal));
+      }
+      const sum = expValues.reduce((a, b) => a + b, 0);
+      const probabilities: number[] = [];
+      for (let i = 0; i < numClasses; i++) {
+        probabilities.push(expValues[i] / sum);
+      }
+
+      // Filter classes with confidence > 0.1
+      const filteredResults: Array<{classId: number, probability: number}> = [];
+      for (let i = 0; i < numClasses; i++) {
+        if (probabilities[i] > 0.1) {
+          filteredResults.push({ classId: i, probability: probabilities[i] });
+        }
+      }
+
       self.postMessage(
-        { type: 'result', id: msg.id, output },
+        { type: 'result', id: msg.id, output: filteredResults },
         { transfer: [output.buffer] }
       );
     }
