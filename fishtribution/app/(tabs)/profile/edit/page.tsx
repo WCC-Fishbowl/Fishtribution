@@ -13,12 +13,13 @@ export default async function EditProfilePage() {
     <section className="mx-auto max-w-lg space-y-4 p-6">
       <header className="grid grid-cols-[1fr_auto_1fr] items-center border-b border-zinc-200 pb-2">
       <div className="flex justify-self-start">
-          <button
-            type="button"
-            aria-label="Back"
-            className="h-9 w-9 text-brand-primary hover:text-brand-primary-light">
-            <ArrowLeftIcon className="h-full w-full" />
-          </button>
+      <Link
+        href="/profile"
+        aria-label="Back"
+        className="h-9 w-9 text-brand-primary hover:text-brand-primary-light"
+      >
+        <ArrowLeftIcon aria-hidden="true" className="size-6" />
+      </Link>
         </div>
         <h1 className="col-start-2 font-title text-2xl font-bold">Edit</h1>
       </header>

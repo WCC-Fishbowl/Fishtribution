@@ -76,9 +76,9 @@ function NavCard({ href, children }: { href: string; children: ReactNode }) {
 
 export type Settings = {
   visibility: 'private' | 'public'
-  notifications: 'on' | 'off'
-  lengthUnit: 'in' | 'cm'
-  weightUnit: 'lb' | 'kg'
+  notifications: 'off' | 'on'
+  lengthUnit: 'cm' | 'in'
+  weightUnit: 'kg' | 'lb'
 }
 
 export default function SettingsView({ initial }: { initial: Settings }) {
@@ -142,8 +142,8 @@ export default function SettingsView({ initial }: { initial: Settings }) {
             onChange={(v) => change('notifications', v)}
             disabled={isPending}
             options={[
-              { value: 'on', text: 'On', label: 'On' },
               { value: 'off', text: 'Off', label: 'Off' },
+              { value: 'on', text: 'On', label: 'On' },
             ]}
           />
           <ToggleRow
@@ -152,8 +152,8 @@ export default function SettingsView({ initial }: { initial: Settings }) {
             onChange={(v) => change('lengthUnit', v)}
             disabled={isPending}
             options={[
-              { value: 'in', text: 'Inches', label: 'In' },
               { value: 'cm', text: 'Centimeters', label: 'Cm' },
+              { value: 'in', text: 'Inches', label: 'In' },
             ]}
           />
           <ToggleRow
@@ -162,8 +162,8 @@ export default function SettingsView({ initial }: { initial: Settings }) {
             onChange={(v) => change('weightUnit', v)}
             disabled={isPending}
             options={[
-              { value: 'lb', text: 'Pounds', label: 'Lbs' },
               { value: 'kg', text: 'Kilograms', label: 'Kgs' },
+              { value: 'lb', text: 'Pounds', label: 'Lbs' },
             ]}
           />
         </section>
@@ -174,7 +174,7 @@ export default function SettingsView({ initial }: { initial: Settings }) {
             type="button"
             onClick={onSave}
             disabled={!isDirty || isPending}
-            className="w-full rounded-md bg-[#BCA3FF] px-4 py-2 font-semibold text-zinc-100 hover:brightness-95 disabled:bg-slate-300 disabled:text-slate-500 disabled:hover:brightness-100"
+            className="w-full rounded-md bg-brand-primary px-4 py-2 font-semibold text-zinc-100 hover:brightness-95 disabled:bg-slate-300 disabled:text-slate-500 disabled:hover:brightness-100"
           >
             {isPending ? 'Saving…' : 'Save'}
           </button>

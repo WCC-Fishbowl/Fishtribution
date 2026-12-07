@@ -43,7 +43,7 @@ export default async function ProfilePage() {
       <Link href="/history" className="mt-8 flex h-24 overflow-hidden rounded-md shadow-[6px_8px_4px_0px_rgba(0,0,0,0.25)]">
         {preview && <Image unoptimized src={`/api/files/catch_previews/${encodeURIComponent(preview)}`}
           alt="" width={128} height={96} className="h-24 w-32 shrink-0 object-cover" />}
-        <span className="flex flex-1 items-center justify-center p-2 text-lg">Catch History</span>
+        <span className="flex flex-1 items-center justify-center p-2 text-lg">Catch Details</span>
       </Link>
     </div>
   );
