@@ -223,8 +223,8 @@ export default function LogCatchClient({ user_id }: LogCatchClientProps) {
             }}>
                 <CatchPhotoScroller
                     className="my-4 justify-center"
-                    photos={photos}
-                    setPhotos={setPhotos}
+                    editPhotos={photos}
+                    setEditPhotos={setPhotos}
                     selectedPhoto={selectedPhoto}
                     setSelectedPhoto={setSelectedPhoto}
                 />
