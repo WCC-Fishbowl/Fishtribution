@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { CatchTile } from '@/components/CatchCard';
 import { useRouter } from 'next/navigation';
 import { ArrowLeftIcon, MagnifyingGlassIcon, PlusIcon } from '@heroicons/react/24/outline';
@@ -17,12 +17,15 @@ export function useSearchCatches() {
   const [filters, setFilters] =
     useState(defaultCatchWithRelationsSearch);
 
-    async function search(feed: FeedType, user_loc: Point | null, isAuthenticated: boolean) {
+  const search = useCallback(
+    async (feed: FeedType, user_loc: Point | null, isAuthenticated: boolean) => {
       if ((feed === "User" && !isAuthenticated) || (feed === "Local" && !user_loc)) return null;
       return searchCatches(feed, user_loc, filters);
-    }
+    },
+    [filters]
+  );
 
-    return { filters, setFilters, search };
+  return { filters, setFilters, search };
 }
 
 const feeds: FeedType[] = ['Global', 'Local', 'User'];
@@ -55,8 +58,10 @@ export default function HomeClient({ catchesParam }: HomeClientProps) {
     })();
   }, []);
 
+  const hasLoadedInitial = catches !== null;
+
   useEffect(() => {
-    if (filters.offset === 0 || catches === null) return;
+    if (filters.offset === 0 || !hasLoadedInitial) return;
 
     async function fetchMore() {
       const newCatches = await search(selectedFeed, userLoc, !!catchesParam);
@@ -69,7 +74,7 @@ export default function HomeClient({ catchesParam }: HomeClientProps) {
     }
 
     fetchMore();
-  }, [catches, catchesParam, search, selectedFeed, userLoc, filters.offset]);
+  }, [hasLoadedInitial, catchesParam, search, selectedFeed, userLoc, filters.offset]);
 
   useEffect(() => {
     const observer = new IntersectionObserver((entries) => {
@@ -200,3 +205,4 @@ export default function HomeClient({ catchesParam }: HomeClientProps) {
     </div>
   )
 }
+
