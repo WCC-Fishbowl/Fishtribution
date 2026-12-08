@@ -5,20 +5,16 @@ import { ArrowUpOnSquareIcon } from '@heroicons/react/24/outline';
 
 interface ImageInputProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
     source?: 'camera' | 'gallery';
-    setPhotos: React.Dispatch<React.SetStateAction<{ id: string, file: File }[]>>;
-    selectedPhoto: string | null;
-    setSelectedPhoto: React.Dispatch<React.SetStateAction<string | null>>;
+    onFiles: (files: File[]) => void;
 }
 
 export default function ImageInput({
     source = 'gallery',
-    setPhotos,
-    selectedPhoto,
-    setSelectedPhoto,
     className = '',
+    onFiles,
     ...props
 }: ImageInputProps) {
-  
+
     const baseClasses = 'relative inline-flex items-center h-9 w-9 text-brand-primary hover:text-brand-primary-light';
 
     const combinedClasses = `
@@ -38,22 +34,14 @@ export default function ImageInput({
                 accept="image/*"
                 className="hidden"
                 onChange={(event) => {
-                    const idPhotos = Array.from(event.target.files ?? []).map((file) => ({
-                        id: crypto.randomUUID(),
-                        file,
-                    }));
-
-                    setPhotos((previous) => [...previous, ...idPhotos]);
-
-                    if (!selectedPhoto)
-                        setSelectedPhoto(idPhotos[0].id);
-
+                    onFiles(Array.from(event.target.files ?? []));
                     event.target.value = '';
                 }}
                 {...(source === 'gallery' ? { multiple: true } : { capture: 'environment' })}
             />
             <button
                 type="button"
+                aria-label={source === 'camera' ? 'Take photo' : 'Choose photos'}
                 className={combinedClasses}
                 {...props}
                 onClick={() => fileInputRef.current?.click()}

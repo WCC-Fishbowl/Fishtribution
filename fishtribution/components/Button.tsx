@@ -29,15 +29,15 @@ export default function Button({
   children,
   ...props
 }: ButtonProps) {
-  
+
   const baseClasses = 'inline-flex items-center justify-center rounded-lg transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed';
-  
+
   const combinedClasses = `
-    ${baseClasses} 
-    ${VARIANTS[variant]} 
-    ${SIZES[size]} 
-    ${fullWidth ? 'w-full' : ''} 
-    ${isError ? 'border border-2 !border-red-500' : ''} 
+    ${baseClasses}
+    ${VARIANTS[variant]}
+    ${SIZES[size]}
+    ${fullWidth ? 'w-full' : ''}
+    ${isError ? 'border border-2 !border-red-500' : ''}
     ${className}
   `.trim().replace(/\s+/g, ' ');
 

@@ -1,6 +1,6 @@
 'use client';
 
-import Map from '@/components/Map';
+import FishCatchMap from '@/components/FishCatchMap';
 import { useLocationStore } from '@/stores/LocationStore';
 import { useEffect } from 'react';
 
@@ -25,7 +25,7 @@ export default function MapClient() {
 
     return (
     <div>
-      <Map initialCenter={initialCenter} initialZoom={14} />
+      <FishCatchMap initialCenter={initialCenter} initialZoom={location ? 14 : 12} />
     </div>
   )
 }

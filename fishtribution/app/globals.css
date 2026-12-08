@@ -70,3 +70,14 @@ input[type="datetime-local"] {
   min-width: 0;
   max-width: 100%;
 }
+
+:root {
+  --tab-nav-height: calc(4rem + 1px + env(safe-area-inset-bottom, 0px));
+}
+
+html,
+body {
+  min-height: 100%;
+  margin: 0;
+  overflow-x: clip;
+}

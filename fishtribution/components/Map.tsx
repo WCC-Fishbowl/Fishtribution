@@ -1,9 +1,9 @@
 "use client";
 
 import { useRef, useEffect } from 'react'
-import * as mapboxgl from 'mapbox-gl/esm'
+import mapboxgl from 'mapbox-gl'
 import 'mapbox-gl/dist/mapbox-gl.css';
-import { Feature, Point } from 'geojson';
+import type { FeatureCollection, Point } from 'geojson';
 
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MapPinIcon } from '@heroicons/react/24/solid';
@@ -24,9 +24,12 @@ export interface MapProps {
   initialZoom?: number
   accessToken?: string
 
-  selectable?: boolean;
   setPinnedLocation?: (location: Point) => void;
   pinnedLocation?: Point | null;
+}
+
+function pinData(point: Point | null): FeatureCollection<Point> {
+  return { type: 'FeatureCollection', features: point ? [{ type: 'Feature', geometry: point, properties: {} }] : [] };
 }
 
 const DEFAULT_CENTER: [number, number] = [-83.75, 42.28];
@@ -34,43 +37,46 @@ const DEFAULT_CENTER: [number, number] = [-83.75, 42.28];
 export default function Map({
   initialCenter = DEFAULT_CENTER,
   initialZoom = 12,
-  selectable = false,
+  accessToken = process.env.NEXT_PUBLIC_MAPBOX_TOKEN,
   setPinnedLocation,
   pinnedLocation = null,
 }: MapProps) {
   const mapRef = useRef<mapboxgl.Map | undefined>(undefined)
   const mapContainerRef = useRef<HTMLDivElement | null>(null)
-  
+
+  const [longitude, latitude] = initialCenter;
+  const pinnedLocationRef = useRef(pinnedLocation);
+  useEffect(() => {
+    pinnedLocationRef.current = pinnedLocation;
+    const source = mapRef.current?.getSource('pin') as mapboxgl.GeoJSONSource | undefined;
+    source?.setData(pinData(pinnedLocation));
+  }, [pinnedLocation]);
+
   const setPinnedLocationRef = useRef(setPinnedLocation);
   useEffect(() => {
     setPinnedLocationRef.current = setPinnedLocation;
   }, [setPinnedLocation]);
 
   useEffect(() => {
-    if (!mapContainerRef.current) return;
+    if (!mapContainerRef.current || !accessToken) return;
     let canceled = false;
 
     const map = new mapboxgl.Map({
-      accessToken: process.env.NEXT_PUBLIC_MAPBOX_TOKEN,
+      accessToken,
       container: mapContainerRef.current,
-      center: initialCenter,
+      center: [longitude, latitude],
       zoom: initialZoom,
       style: 'mapbox://styles/mapbox/outdoors-v12',
     });
 
     mapRef.current = map;
+    const observer = new ResizeObserver(() => map.resize());
+    observer.observe(mapContainerRef.current);
 
     map.on('load', async () => {
       map.addSource('pin', {
         type: 'geojson',
-        data: {
-          type: 'FeatureCollection',
-          features: pinnedLocation ? [{
-            type: 'Feature',
-            geometry: pinnedLocation,
-            properties: {},
-          }] : [],
-        }
+        data: pinData(pinnedLocationRef.current)
       });
 
       try {
@@ -97,33 +103,26 @@ export default function Map({
       }
     });
 
-    if (selectable) {
-      map.on('click', (e) => {
-        const { lng, lat } = e.lngLat;
+    map.on('click', (e) => {
+      const { lng, lat } = e.lngLat.wrap();
 
-        const point: Point = {
-          type: "Point",
-          coordinates: [lng, lat],
-        };
-        const feature: Feature<Point> = {
-          type: "Feature",
-          geometry: point,
-          properties: {},
-        };
+      const point: Point = {
+        type: "Point",
+        coordinates: [lng, lat],
+      };
+      const source = map.getSource('pin') as mapboxgl.GeoJSONSource | undefined;
+      source?.setData(pinData(point));
 
-        const source = map.getSource('pin') as mapboxgl.GeoJSONSource | undefined;
-        source?.setData(feature);
-
-        setPinnedLocationRef.current?.(point);
-      });
-    }
+      setPinnedLocationRef.current?.(point);
+    });
 
     return () => {
       canceled = true;
+      observer.disconnect();
       map.remove();
       mapRef.current = undefined;
     }
-  }, [initialCenter[0], initialCenter[1], initialZoom, selectable]);
+  }, [longitude, latitude, initialZoom, accessToken]);
 
-  return <div id='map-container' ref={mapContainerRef} className={`w-full ${selectable ? 'h-full' : 'h-screen'}`} />;
+  return <div ref={mapContainerRef} className="h-full w-full" aria-label="Choose catch location" />;
 }
