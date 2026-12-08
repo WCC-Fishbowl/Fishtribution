@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { authServer } from '@/lib/auth/guard';
 import { getCatchesWithRelations } from '@/lib/db';
 import { defaultCatchWithRelationsSearch } from '@/types/CatchWithRelations';
+import { ArrowLeftIcon } from '@heroicons/react/24/outline';
 
 export default async function HistoryPage({ searchParams }: PageProps<'/history'>) {
   const session = await authServer(true);
@@ -11,13 +12,21 @@ export default async function HistoryPage({ searchParams }: PageProps<'/history'
   const catches = await getCatchesWithRelations(session, null, { ...defaultCatchWithRelationsSearch, offset: index * 20 });
   return (
     <section className="mx-auto max-w-lg space-y-4 p-6">
-      <Link href="/profile" className="text-text-link">Back to profile</Link>
-      <h1 className="font-title text-2xl font-bold">Catch History</h1>
+       <header className="grid grid-cols-[1fr_auto_1fr] items-center border-b border-zinc-200 pb-2">
+      <Link
+        href="/profile"
+        aria-label="Back to profile"
+        className="h-9 w-9 text-brand-primary hover:text-brand-primary-light"
+      >
+        <ArrowLeftIcon aria-hidden="true" className="size-6" />
+      </Link>
+      <h1 className="col-start-2 font-title text-2xl font-bold">Catch Details</h1>
+      </header>
       {catches.length === 0 && <p>No catches found.</p>}
-      <ul className="divide-y divide-slate-300 rounded border border-slate-300">
+      <ul className="flex items-center justify-between rounded-md bg-white px-6 py-3 shadow-[5px_5px_4px_0px_rgba(0,0,0,0.25)]">
         {catches.map(({ catchRecord, fishTaxon }) => (
           <li key={catchRecord.catch_id}>
-            <Link className="flex justify-between gap-4 p-3 text-text-link" href={`/catch/${catchRecord.catch_id}`}>
+            <Link className="flex justify-between gap-45 p-3 text-brand-primary" href={`/catch/${catchRecord.catch_id}`}>
               <span>{fishTaxon.common_name}</span>
               <time dateTime={catchRecord.caught_at.toISOString()}>{catchRecord.caught_at.toLocaleDateString('en-US', { timeZone: 'America/Detroit' })}</time>
             </Link>

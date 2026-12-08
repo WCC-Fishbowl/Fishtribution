@@ -37,7 +37,7 @@ export default function EditProfileForm({ description, location, photoSupported 
         setBusy(false);
       }
     }}>
-      <label className="block text-sm font-semibold">Description
+      <label className="block text-sm font-semibold">Bio
         <textarea name="description" maxLength={500} defaultValue={description} rows={4} className="mt-1 block w-full rounded border border-slate-500 p-2" />
       </label>
       {location !== null && <label className="block text-sm font-semibold">Location (optional)
@@ -47,7 +47,8 @@ export default function EditProfileForm({ description, location, photoSupported 
         <input id="profile-photo" name="photo" type="file" accept="image/jpeg,image/png,image/webp" className="mt-1 block max-w-full" />
       </label>}
       {status && <p role="alert">{status}</p>}
-      <button disabled={busy} className="rounded bg-emerald-800 px-4 py-2 font-semibold text-white" type="submit">
+      <button className="w-full rounded-md bg-[#BCA3FF] px-4 py-2 font-semibold text-zinc-100 hover:brightness-95 disabled:bg-slate-300 disabled:text-slate-500 disabled:hover:brightness-100"
+          >
         {busy ? 'Saving…' : 'Save profile'}
       </button>
     </form>

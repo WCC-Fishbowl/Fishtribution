@@ -1,8 +1,10 @@
 import { neon } from '@neondatabase/serverless';
 
 import type { CatchWithRelations, CatchWithRelationsSearch } from '@/types/CatchWithRelations';
-import type { CatchSubmission } from '@/types/Catch';
+import type { Catch, CatchSubmission } from '@/types/Catch';
 import type { Point } from 'geojson';
+import { FishTaxon } from '@/types/FishTaxon';
+import { User } from '@/types/User';
 
 export type Session = {
   user: {
@@ -131,6 +133,28 @@ export async function unlinkCatchesFromUser(session: Session) {
 export async function getUserSettings(session: Session) {
   const uid = session.user.id;
   const data = await sql`SELECT * FROM user_settings WHERE user_id = ${uid}`;
+
+  return data;
+}
+
+export async function saveUserSettings(
+  session: Session,
+  settings: {
+    profile_visibility: string
+    notifications_enabled: boolean
+    preferred_length_unit: string
+    preferred_weight_unit: string
+  },
+) {
+  const uid = session.user.id;
+  const data = await sql`
+    UPDATE user_settings
+    SET profile_visibility = ${settings.profile_visibility},
+        notifications_enabled = ${settings.notifications_enabled},
+        preferred_length_unit = ${settings.preferred_length_unit},
+        preferred_weight_unit = ${settings.preferred_weight_unit}
+    WHERE user_id = ${uid};
+  `
 
   return data;
 }
@@ -312,6 +336,67 @@ export async function getCatchesWithRelations(
     previewKey: row.previewKey,
     speciesPreviewKey: row.speciesPreviewKey,
   }));
+}
+
+export async function getCatchById(catchId: string): Promise<CatchWithRelations | null> {
+  const data = await sql`
+    SELECT *
+    FROM catches
+    WHERE catch_id = ${catchId};
+  `;
+  
+  if (!data || data.length === 0) {
+    return null;
+  }
+
+  const catchRecord = data[0];
+
+  const [user] = await sql`
+    SELECT *
+    FROM users
+    WHERE user_id = ${catchRecord.user_id};
+  `;
+
+  const [fishTaxon] = await sql`
+    SELECT *
+    FROM fish_taxa
+    WHERE taxon_id = ${catchRecord.taxon_id};
+  `;
+
+  const imageKeys = await sql`
+    SELECT s3_key
+    FROM catch_images
+    WHERE catch_id = ${catchRecord.catch_id}
+    ORDER BY image_id;
+  `;
+
+  if (!user || !fishTaxon) {
+    return null;
+  }
+
+  const mappedImageKeys = imageKeys.map((image) => image.s3_key);
+
+  return {
+    catchRecord: catchRecord as Catch,
+    user: user as User,
+    fishTaxon: fishTaxon as FishTaxon,
+    imageKeys: mappedImageKeys,
+    previewKey: mappedImageKeys[0] ?? null,
+  };
+}
+
+export async function getTaxonById(taxonId: string): Promise<FishTaxon | null> {
+  const data = await sql`
+    SELECT *
+    FROM fish_taxa
+    WHERE taxon_id = ${taxonId};
+  `;
+  
+  if (!data || data.length === 0) {
+    return null;
+  }
+
+  return data[0] as FishTaxon;
 }
 
 export async function submitCatch(session: Session, submission: CatchSubmission) {
