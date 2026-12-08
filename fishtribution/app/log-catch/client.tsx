@@ -2,7 +2,7 @@
 
 import { ArrowLeftIcon } from '@heroicons/react/24/outline';
 
-import { useRouter } from 'next/navigation';
+import { redirect, useRouter } from 'next/navigation';
 
 import React, { useEffect, useRef, useState } from 'react';
 
@@ -217,6 +217,8 @@ export default function LogCatchClient({ user_id }: LogCatchClientProps) {
                             throw new Error(error.error || "Failed to upload images");
                         }
                     }
+                    
+                    redirect('/home');
                 }
             }}>
                 <CatchPhotoScroller
