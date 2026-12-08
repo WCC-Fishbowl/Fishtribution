@@ -49,14 +49,19 @@ export default function HomeClient({ catchesParam }: HomeClientProps) {
     window.scrollTo(0, 0);
   }, []);
 
-  useEffect(() => {
-    (async () => {
-      setIsLoading(true);
+useEffect(() => {
+  (async () => {
+    setIsLoading(true);
+    try {
       const location = await useLocationStore.getState().getLocation();
       setUserLoc(location);
+    } catch {
+      setUserLoc(null);
+    } finally {
       setIsLoading(false);
-    })();
-  }, []);
+    }
+  })();
+}, []);
 
   const hasLoadedInitial = catches !== null;
 
