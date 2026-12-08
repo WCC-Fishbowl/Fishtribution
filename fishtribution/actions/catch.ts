@@ -11,16 +11,10 @@ export async function searchCatches(
     feed: FeedType,
     user_loc: Point | null,
     params: CatchWithRelationsSearch,
-    setFilters: React.Dispatch<React.SetStateAction<CatchWithRelationsSearch>>,
 ) {
     const session = await authServer(false);
     if (feed === "User" && session)
-        setFilters((prev) => ({
-            ...prev,
-            user_searches: prev.user_searches?.includes(session.user.id)
-                ? prev.user_searches
-                : [...(prev.user_searches ?? []), session.user.id]
-        }));
+        params = { ...params, user_searches: [session.user.id] };
     const catches = await getCatchesWithRelations(session, feed === "Local" ? user_loc : null, params);
     return catches === null ? null : Promise.all(
         catches.map(async (catchRecord) => ({
