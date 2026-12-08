@@ -1,6 +1,6 @@
 'use server'
 
-import { getCatchesWithRelations, submitCatch } from '@/lib/db';
+import { getCatchesWithRelations, getImageKeyForTaxon, submitCatch } from '@/lib/db';
 import type { CatchWithRelationsSearch } from '@/types/CatchWithRelations';
 import type { FeedType } from '@/app/(tabs)/home/client';
 import { Point } from 'geojson';
@@ -15,7 +15,13 @@ export async function searchCatches(
     const session = await authServer(false);
     if (feed === "User" && session)
         params = { ...params, user_searches: [session.user.id] };
-    return getCatchesWithRelations(session, feed === "Local" ? user_loc : null, params);
+    const catches = await getCatchesWithRelations(session, feed === "Local" ? user_loc : null, params);
+    return catches === null ? null : Promise.all(
+        catches.map(async (catchRecord) => ({
+            ...catchRecord,
+            taxonImageKey: catchRecord.fishTaxon.taxon_id ? (await getImageKeyForTaxon(catchRecord.fishTaxon.taxon_id))?.[0]?.s3_key ?? null : null,
+        }))
+    );
 }
 
 export async function createCatch(submission: Catch) {

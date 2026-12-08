@@ -2,7 +2,7 @@
 import { CatchWithRelations } from '@/types/CatchWithRelations';
 
 interface CatchRowProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
-    catchRecord: CatchWithRelations;
+    catchRecord: CatchWithRelations & { taxonImageKey: string | null };
     showUser: boolean;
     imageSide?: 'left' | 'right';
 }
@@ -27,10 +27,11 @@ export default function CatchRow({
         <button type="button" className={combinedClasses} {...props}>
             <div className="flex w-32 shrink-0 flex-col gap-1">
                 <img
-                    /*src={catchRecord.images.length === 0 ? '/betta.jpg' : catchRecord.images[0]}*/
                     src={catchRecord.imageKeys.length
                         ? `/api/files/catch_photos/${encodeURIComponent(catchRecord.imageKeys[0])}`
-                        : "/betta.jpg"
+                        : catchRecord.taxonImageKey
+                            ? `/api/files/taxon_photos/${encodeURIComponent(catchRecord.taxonImageKey)}`
+                            : "/api/files/taxon_photos/betta.jpg"
                     }
                     alt={catchRecord.fishTaxon.scientific_name}
                     className={`h-24 w-32 shrink-0 rounded-md object-cover ${imageSide === 'left'
@@ -62,7 +63,7 @@ export default function CatchRow({
 }
 
 interface CatchTileProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
-    catchRecord: CatchWithRelations;
+    catchRecord: CatchWithRelations & { taxonImageKey: string | null };
     showUser: boolean;
     imagePosition?: 'top' | 'bottom';
     isLoading?: boolean;
@@ -85,13 +86,20 @@ export function CatchTile({
         ${className}
     `.trim().replace(/\s+/g, ' ');
 
+    console.log({
+        taxon: catchRecord.fishTaxon.scientific_name,
+        taxonImageKey: catchRecord.taxonImageKey,
+        imageKeys: catchRecord.imageKeys,
+    });
+
     return (
         <button type="button" className={combinedClasses} {...props}>
             <img
-                /*src={catchRecord.images.length === 0 ? '/betta.jpg' : catchRecord.images[0]}*/
                 src={catchRecord.imageKeys.length
                     ? `/api/files/catch_photos/${encodeURIComponent(catchRecord.imageKeys[0])}`
-                    : "/betta.jpg"
+                    : catchRecord.taxonImageKey 
+                        ? `/api/files/taxon_photos/${encodeURIComponent(catchRecord.taxonImageKey)}`
+                        : "betta.jpg"
                 }
                 alt={catchRecord.fishTaxon.scientific_name}
                 className="h-22 w-full shrink-0 object-cover"

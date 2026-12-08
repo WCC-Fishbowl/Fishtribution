@@ -14,18 +14,21 @@
     "@aws-sdk/s3-presigned-post": "^3.1161.0",
     "@aws-sdk/s3-request-presigner": "^3.1161.0",
     "@heroicons/react": "^2.2.0",
+    "@litertjs/core": "^2.6.0",
+    "@litertjs/wasm-utils": "^2.6.0",
     "@neondatabase/auth": "^0.6.0-beta",
     "@neondatabase/auth-ui": "^0.4.0-beta",
-    "@litertjs/core": "^2.6.0",
     "@neondatabase/serverless": "^1.2.0",
     "dotenv": "^18.0.9",
     "files-sdk": "^3.1.2",
     "mapbox-gl": "^3.32.0",
-    "next": "16.3.6",
+    "next": "16.5.0",
     "react": "19.2.8",
     "react-dom": "19.2.8",
-    "zustand": "^5.0.16",
-    "sharp": "^0.35.5"
+    "sharp": "^0.35.5",
+    "typia": "^15.2.2",
+    "zod": "^4.6.7",
+    "zustand": "^5.0.16"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.3.3",
@@ -34,12 +37,13 @@
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "eslint": "^9",
-    "eslint-config-next": "16.3.6",
+    "eslint-config-next": "16.5.0",
     "postcss": "^8.5.29",
     "tailwindcss": "^4.3.3",
     "typescript": "^5"
   },
   "allowScripts": {
-    "unrs-resolver@1.12.2": true
+    "unrs-resolver@1.12.2": true,
+    "core-js@3.51.0": true
   }
 }

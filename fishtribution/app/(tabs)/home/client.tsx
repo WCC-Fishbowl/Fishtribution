@@ -28,7 +28,7 @@ export function useSearchCatches() {
 const feeds: FeedType[] = ['Global', 'Local', 'User'];
 
 type HomeClientProps = {
-    catchesParam: CatchWithRelations[] | null;
+    catchesParam: (CatchWithRelations & { taxonImageKey: string | null })[] | null;
 };
 
 export default function HomeClient({ catchesParam }: HomeClientProps) {
@@ -69,7 +69,7 @@ export default function HomeClient({ catchesParam }: HomeClientProps) {
     }
 
     fetchMore();
-  }, [filters.offset]);
+  }, [catches, catchesParam, search, selectedFeed, userLoc, filters.offset]);
 
   useEffect(() => {
     const observer = new IntersectionObserver((entries) => {
@@ -86,7 +86,7 @@ export default function HomeClient({ catchesParam }: HomeClientProps) {
     }
 
     return () => observer.disconnect();
-  }, [hasMore, isLoading, catches]);
+  }, [hasMore, isLoading, catches, setFilters]);
 
   return (
     <div className="flex flex-col p-6 pb-24 font-sans">
