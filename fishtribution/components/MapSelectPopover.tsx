@@ -1,6 +1,6 @@
 import { Point } from 'geojson';
 import { useEffect, useRef, useState } from 'react';
-import Map from './Map';
+import MapSelect from './MapSelect';
 import Button from './Button';
 import { useLocationStore } from '@/stores/LocationStore';
 
@@ -71,7 +71,7 @@ export default function MapSelectPopover({
             {...props}
         >
             <div className="flex-1 w-full min-h-0 overflow-hidden rounded-md">
-                <Map
+                <MapSelect
                     selectable
                     setPinnedLocation={setPinnedLocation}
                     pinnedLocation={pinnedLocation}
