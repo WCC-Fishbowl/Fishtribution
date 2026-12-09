@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { CatchTile } from '@/components/CatchCard';
 import { useRouter } from 'next/navigation';
 import { ArrowLeftIcon, MagnifyingGlassIcon, PlusIcon } from '@heroicons/react/24/outline';
-import { CatchWithRelations, defaultCatchWithRelationsSearch } from '@/types/CatchWithRelations';
+import { CatchWithRelations, CatchWithRelationsSearch, defaultCatchWithRelationsSearch } from '@/types/CatchWithRelations';
 import { searchCatches } from '@/actions/catch';
 import { useLocationStore } from '@/stores/LocationStore';
 import FilterPopover from '@/components/FilterPopover';
@@ -13,35 +13,27 @@ import Button from '@/components/Button';
 
 export type FeedType = "User" | "Local" | "Global";
 
-export function useSearchCatches() {
-  const [filters, setFilters] =
-    useState(defaultCatchWithRelationsSearch);
-
-  const search = useCallback(
-    async (feed: FeedType, user_loc: Point | null, isAuthenticated: boolean) => {
-      if ((feed === "User" && !isAuthenticated) || (feed === "Local" && !user_loc)) return null;
-      return searchCatches(feed, user_loc, filters);
-    },
-    [filters]
-  );
-
-  return { filters, setFilters, search };
-}
-
 const feeds: FeedType[] = ['Global', 'Local', 'User'];
+const PAGE_SIZE = 20;
 
 type HomeClientProps = {
-    catchesParam: (CatchWithRelations & { taxonImageKey: string | null })[] | null;
+  catchesParam: (CatchWithRelations & { taxonImageKey: string | null })[] | null;
+  initialFeed: FeedType;
+  isSignedIn: boolean;
 };
 
-export default function HomeClient({ catchesParam }: HomeClientProps) {
-  const [selectedFeed, setSelectedFeed] = useState<"User" | "Local" | "Global">('Global')
+export default function HomeClient({ catchesParam, initialFeed, isSignedIn }: HomeClientProps) {
+  const [selectedFeed, setSelectedFeed] = useState(initialFeed);
   const [catches, setCatches] = useState(catchesParam);
   const [isLoading, setIsLoading] = useState(false);
   const [filterMenuOpen, setFilterMenuOpen] = useState(false);
-  const [hasMore, setHasMore] = useState(true);
-  const [userLoc, setUserLoc] = useState<Point | null>(null);
-  const { filters, setFilters, search } = useSearchCatches();
+  const [hasMore, setHasMore] = useState(catchesParam?.length === PAGE_SIZE);
+  const [filters, setFilters] = useState(defaultCatchWithRelationsSearch);
+  const [applied, setApplied] = useState(defaultCatchWithRelationsSearch);
+  const [error, setError] = useState('');
+  const request = useRef(0);
+  const loading = useRef(false);
+  const localPoint = useRef<Point | null>(null);
   const router = useRouter();
   const bottom = useRef<HTMLDivElement>(null);
 
@@ -49,54 +41,55 @@ export default function HomeClient({ catchesParam }: HomeClientProps) {
     window.scrollTo(0, 0);
   }, []);
 
-useEffect(() => {
-  (async () => {
+  const load = useCallback(async (feed: FeedType, next: CatchWithRelationsSearch) => {
+    const requestId = ++request.current;
+    loading.current = true;
     setIsLoading(true);
+    setError('');
+    if (next.offset === 0) {
+      setCatches(null);
+      setHasMore(false);
+    }
+
     try {
-      const location = await useLocationStore.getState().getLocation();
-      setUserLoc(location);
+      if (feed === 'User' && !isSignedIn) return;
+      const location = feed === 'Local'
+        ? localPoint.current ?? await useLocationStore.getState().getLocation().catch(() => null)
+        : null;
+      if (requestId !== request.current) return;
+      if (feed === 'Local' && !location) return;
+      if (location) localPoint.current = location;
+      const results = await searchCatches(feed, location, {
+        ...next,
+        time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      });
+      if (requestId !== request.current) return;
+      setHasMore(results?.length === PAGE_SIZE);
+      setCatches(previous => results && next.offset > 0 && previous ? [...previous, ...results] : results);
     } catch {
-      setUserLoc(null);
+      if (requestId === request.current) {
+        setError('Could not load catches. Try again.');
+        setHasMore(false);
+      }
     } finally {
-      setIsLoading(false);
+      if (requestId === request.current) {
+        loading.current = false;
+        setIsLoading(false);
+      }
     }
-  })();
-}, []);
-
-  const hasLoadedInitial = catches !== null;
+  }, [isSignedIn]);
 
   useEffect(() => {
-    if (filters.offset === 0 || !hasLoadedInitial) return;
-
-    async function fetchMore() {
-      const newCatches = await search(selectedFeed, userLoc, !!catchesParam);
-      setHasMore(newCatches !== null && newCatches.length === 20);
-      setCatches((prev) =>
-        newCatches === null ? prev :
-        prev === null ? newCatches :
-        [...prev, ...newCatches]
-      );
-    }
-
-    fetchMore();
-  }, [hasLoadedInitial, catchesParam, search, selectedFeed, userLoc, filters.offset]);
-
-  useEffect(() => {
-    const observer = new IntersectionObserver((entries) => {
-      if (entries[0].isIntersecting && hasMore && !isLoading && catches !== null && catches.length > 0) {
-        setFilters((prev) => ({
-          ...prev,
-          offset: prev.offset + 20,
-        }));
+    const target = bottom.current;
+    if (!target || !hasMore || !catches?.length) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting && !loading.current) {
+        void load(selectedFeed, { ...applied, offset: catches.length });
       }
     });
-
-    if (bottom.current) {
-      observer.observe(bottom.current);
-    }
-
+    observer.observe(target);
     return () => observer.disconnect();
-  }, [hasMore, isLoading, catches, setFilters]);
+  }, [applied, catches, hasMore, load, selectedFeed]);
 
   return (
     <div className="flex flex-col p-6 pb-24 font-sans">
@@ -136,14 +129,10 @@ useEffect(() => {
               onClose={() => setFilterMenuOpen(false)}
               filters={filters}
               setFilters={setFilters}
-              submit={async () => {
-                setIsLoading(true);
-                try {
-                  const results = await search(selectedFeed, userLoc, !!catchesParam);
-                  setCatches(results);
-                } finally {
-                  setIsLoading(false);
-                }
+              submit={async next => {
+                setApplied(next);
+                setFilterMenuOpen(false);
+                await load(selectedFeed, next);
               }}
             />
           </span>
@@ -156,16 +145,9 @@ useEffect(() => {
         {feeds.map((feed) => (
           <button
             key={feed}
-            onClick={async () => {
-              setIsLoading(true);
-              try {
-                setSelectedFeed(feed);
-                setFilters(prev => ({ ...prev, offset: 0 }));
-                const results = await search(feed, userLoc, !!catchesParam);
-                setCatches(results);
-              } finally {
-                setIsLoading(false);
-              }
+            onClick={() => {
+              setSelectedFeed(feed);
+              void load(feed, applied);
             }}
             className={`flex-1 rounded-xl px-3 py-2 text-xs font-bold ${
               selectedFeed === feed ? 'bg-white text-neutral-800' : 'text-zinc-500'
@@ -176,9 +158,10 @@ useEffect(() => {
 
       {/* Fish list */}
       <div className="mt-6">
-        {isLoading ? (
+        {error && <p role="alert">{error}</p>}
+        {isLoading && catches === null ? (
           <p className="text-center">Loading...</p>
-        ) : catches === null ? (
+        ) : error && catches === null ? null : catches === null ? (
           selectedFeed === 'User' ? (
             <div className="text-center">
               <Button
