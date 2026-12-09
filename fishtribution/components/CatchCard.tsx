@@ -8,6 +8,7 @@ interface CatchTileProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
     showUser: boolean;
     imagePosition?: 'top' | 'bottom';
     isLoading?: boolean;
+    onDelete: () => void;
 }
 
 export function CatchTile({
@@ -15,6 +16,7 @@ export function CatchTile({
     showUser = false,
     imagePosition = 'top',
     isLoading = false,
+    onDelete,
     className = '',
     children,
     ...props
@@ -75,9 +77,7 @@ export function CatchTile({
                     type="button"
                     aria-label="Delete catch"
                     title="Delete catch"
-                    onClick={async () => {
-                        await removeCatch(catchRecord.catchRecord.catch_id);
-                    }}
+                    onClick={onDelete}
                     className="absolute right-2 top-2 z-10 flex h-7 w-7 items-center justify-center rounded-full bg-white/90 text-red-600 shadow-md backdrop-blur-sm transition-all hover:scale-110 hover:bg-red-600 hover:text-white focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-offset-2"
                 >
                     <TrashIcon className="h-4 w-4" />
