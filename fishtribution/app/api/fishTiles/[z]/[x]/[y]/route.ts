@@ -86,19 +86,21 @@ export async function GET(
       values.push(filters.taxon.join(","));
       conditions.push(`c.taxon_id = ANY(string_to_array($${values.length}::text, ',')::uuid[])`);
     }
+    const hasLocalFilters = filters.dateStart || filters.dateEnd || filters.timeStart || filters.timeEnd;
+    const local = hasLocalFilters ? `(c.caught_at AT TIME ZONE $${values.push(filters.timeZone)}::text)` : "";
+    const caughtTime = `date_trunc('minute', ${local})::time`;
     if (filters.dateStart) {
       values.push(filters.dateStart);
-      conditions.push(`c.caught_at >= ($${values.length}::date::timestamp AT TIME ZONE 'America/Detroit')`);
+      conditions.push(`${local}::date >= $${values.length}::date`);
     }
     if (filters.dateEnd) {
       values.push(filters.dateEnd);
-      conditions.push(`c.caught_at < (($${values.length}::date + 1)::timestamp AT TIME ZONE 'America/Detroit')`);
+      conditions.push(`${local}::date <= $${values.length}::date`);
     }
     if (filters.timeStart && filters.timeEnd) {
       values.push(filters.timeStart, filters.timeEnd);
       const start = `$${values.length - 1}::time`;
       const end = `$${values.length}::time`;
-      const caughtTime = "(c.caught_at AT TIME ZONE 'America/Detroit')::time";
       if (filters.timeStart <= filters.timeEnd) {
         conditions.push(`${caughtTime} BETWEEN ${start} AND ${end}`);
       } else {
@@ -106,10 +108,10 @@ export async function GET(
       }
     } else if (filters.timeStart) {
       values.push(filters.timeStart);
-      conditions.push(`(c.caught_at AT TIME ZONE 'America/Detroit')::time >= $${values.length}::time`);
+      conditions.push(`${caughtTime} >= $${values.length}::time`);
     } else if (filters.timeEnd) {
       values.push(filters.timeEnd);
-      conditions.push(`(c.caught_at AT TIME ZONE 'America/Detroit')::time <= $${values.length}::time`);
+      conditions.push(`${caughtTime} <= $${values.length}::time`);
     }
 
     const rows = await sql.query(`
@@ -131,7 +133,7 @@ export async function GET(
           ) AS geom,
           c.catch_id::text AS catch_id,
           c.taxon_id::text AS taxon_id,
-          c.caught_at AS caught_at
+          floor(extract(epoch FROM c.caught_at))::bigint AS caught_at_epoch
         FROM catches AS c
         CROSS JOIN bounds
         WHERE ${conditions.join(" AND ")}

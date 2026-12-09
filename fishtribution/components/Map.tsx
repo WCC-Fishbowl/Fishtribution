@@ -29,7 +29,7 @@ export default function FishCatchMap({
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<mapboxgl.Map | null>(null);
   const speciesRef = useRef<Map<string, string>>(new Map());
-  const [mapReady, setMapReady] = useState(false);
+  const [readyMap, setReadyMap] = useState<mapboxgl.Map | null>(null);
   const [species, setSpecies] = useState<Species[]>([]);
   const [selectedTaxon, setSelectedTaxon] = useState("");
   const [dateStart, setDateStart] = useState("");
@@ -114,21 +114,17 @@ export default function FishCatchMap({
         const anchoredLongitude = featureLongitude + 360 * Math.round((event.lngLat.lng - featureLongitude) / 360);
         const id = String(feature.properties?.taxon_id ?? "");
         const name = speciesRef.current.get(id) || "Fish catch";
-        const date = feature.properties?.caught_at ? new Date(feature.properties.caught_at) : null;
-        console.log(date);
-
-        const date_fmt = new Intl.DateTimeFormat('en-US', {
-          dateStyle: 'medium',
-          timeStyle: 'short', 
-        });
-
-        const message = date ? `${name}\n${date_fmt.format(date)}` : name;
+        const seconds = feature.properties?.caught_at_epoch;
+        const date = typeof seconds === "number" && Number.isFinite(seconds)
+          ? new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(seconds * 1000)
+          : "";
+        const message = date ? `${name}\n${date}` : name;
         new mapboxgl.Popup({ closeButton: true })
           .setLngLat([anchoredLongitude, featureLatitude])
           .setText(message)
           .addTo(map);
       });
-      setMapReady(true);
+      setReadyMap(map);
     });
 
     return () => {
@@ -139,19 +135,19 @@ export default function FishCatchMap({
   }, [longitude, latitude, initialZoom, token]);
 
   useEffect(() => {
-    if (!mapReady) return;
-    const map = mapRef.current;
-    const source = map?.getSource("fish") as mapboxgl.VectorTileSource | undefined;
+    const source = readyMap?.getSource("fish") as mapboxgl.VectorTileSource | undefined;
     if (!source) return;
     source.setTiles([tileUrl(appliedFilters)]);
-  }, [appliedFilters, mapReady]);
+  }, [appliedFilters, readyMap]);
 
   function applyFilters() {
     if (dateStart && dateEnd && dateStart > dateEnd) {
       setStatus("End date cannot be earlier than start date.");
       return;
     }
-    const params = new URLSearchParams();
+    const params = new URLSearchParams({
+      timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    });
     if (selectedTaxon) params.append("taxon", selectedTaxon);
     if (dateStart) params.set("dateStart", dateStart);
     if (dateEnd) params.set("dateEnd", dateEnd);
@@ -266,7 +262,7 @@ export default function FishCatchMap({
               <input type="time" value={timeEnd} onChange={event => setTimeEnd(event.target.value)} className="mt-1 w-full rounded-md border border-slate-300 px-1 py-2 text-sm" />
             </label>
           </div>
-          <p className="text-xs text-slate-500">Date and time filters use Michigan local time.</p>
+          <p className="text-xs text-slate-500">Date and time filters use your local time zone.</p>
           <div className="flex gap-2">
             <button type="button" onClick={applyFilters} className="flex-1 rounded-md bg-emerald-700 px-3 py-2 text-sm font-semibold text-white">Apply filters</button>
             <button type="button" onClick={resetFilters} className="rounded-md border border-slate-300 px-3 py-2 text-sm font-medium">Clear</button>

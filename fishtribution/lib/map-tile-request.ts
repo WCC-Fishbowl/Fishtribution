@@ -2,9 +2,12 @@ import { z } from "zod";
 
 export const MIN_DATA_ZOOM = 7;
 const MAX_ZOOM = 22;
+const DEFAULT_TIME_ZONE = "America/Detroit";
+const TIME_ZONE_PATTERN = /^[A-Za-z][A-Za-z0-9_+-]*(?:\/[A-Za-z0-9_+-]+)*$/;
 const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 const querySchema = z.object({
+  timeZone: z.string().max(80).regex(TIME_ZONE_PATTERN).default(DEFAULT_TIME_ZONE),
   taxon: z.array(z.uuid()).max(50),
   dateStart: z.iso.date().optional(),
   dateEnd: z.iso.date().optional(),
@@ -27,18 +30,19 @@ export function parseMapTileRequest(routeParams: { z: string; x: string; y: stri
     return Response.json({ error: "Invalid tile coordinates" }, { status: 400 });
   }
 
-  const allowedKeys = new Set(["taxon", "dateStart", "dateEnd", "timeStart", "timeEnd"]);
+  const scalarFilters = ["dateStart", "dateEnd", "timeStart", "timeEnd", "timeZone"];
+  const allowedKeys = new Set(["taxon", ...scalarFilters]);
   if ([...params.keys()].some(key => !allowedKeys.has(key))) {
     return Response.json({ error: "Unsupported filter parameter" }, { status: 400 });
   }
 
-  const scalarFilters = ["dateStart", "dateEnd", "timeStart", "timeEnd"];
   if (scalarFilters.some(key => params.getAll(key).length > 1)) {
     return Response.json({ error: "Duplicate filter parameter" }, { status: 400 });
   }
 
   const parsed = querySchema.safeParse({
     taxon: params.getAll("taxon"),
+    timeZone: params.get("timeZone") ?? undefined,
     dateStart: params.get("dateStart") ?? undefined,
     dateEnd: params.get("dateEnd") ?? undefined,
     timeStart: params.get("timeStart") ?? undefined,
@@ -54,5 +58,10 @@ export function parseMapTileRequest(routeParams: { z: string; x: string; y: stri
     return Response.json({ error: "End date precedes start date" }, { status: 400 });
   }
 
-  return { z, x, y, filters };
+  try {
+    const timeZone = new Intl.DateTimeFormat("en-US", { timeZone: filters.timeZone }).resolvedOptions().timeZone;
+    return { z, x, y, filters: { ...filters, timeZone } };
+  } catch {
+    return Response.json({ error: "Unknown time zone" }, { status: 400 });
+  }
 }
