@@ -7,7 +7,7 @@ import { ArrowLeftIcon } from "@heroicons/react/24/solid";
 import { CatchWithRelations } from "@/types/CatchWithRelations";
 
 interface CatchClientProps {
-    catchData: CatchWithRelations & { taxonImageKey: string | null } | null;
+    catchData: CatchWithRelations & { taxonImageKey: string | null; isOwner: boolean } | null;
 }
 
 export default function CatchClient({ catchData }: CatchClientProps) {
@@ -45,6 +45,7 @@ export default function CatchClient({ catchData }: CatchClientProps) {
                         <CatchPhotoScroller
                             className="my-4 justify-center"
                             viewPhotos={catchData.imageKeys}
+                            previewOnly={!catchData.isOwner}
                         />
                         <p className="font-title text-sm text-zinc-500">
                             {`Caught by: ${catchData.user.username} ・ ${catchData.catchRecord.caught_at.toLocaleDateString()}`}

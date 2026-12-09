@@ -11,6 +11,7 @@ type CatchPhotoScrollerProps = {
     editPhotos?: { id: string, file: File }[],
     setEditPhotos?: React.Dispatch<React.SetStateAction<{ id: string, file: File }[]>>,
     viewPhotos?: string[],
+    previewOnly?: boolean,
     selectedPhoto?: string | null,
     setSelectedPhoto?: React.Dispatch<React.SetStateAction<string | null>>,
 }
@@ -20,6 +21,7 @@ export default function CatchPhotoScroller({
     editPhotos,
     setEditPhotos,
     viewPhotos,
+    previewOnly = false,
     selectedPhoto,
     setSelectedPhoto,
 }: CatchPhotoScrollerProps) {
@@ -82,7 +84,7 @@ export default function CatchPhotoScroller({
                     <div key={photoKey} className="relative w-40 shrink-0">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
-                            src={`/api/files/catch_photos/${encodeURIComponent(photoKey)}`}
+                            src={`/api/files/${previewOnly ? "catch_previews" : "catch_photos"}/${encodeURIComponent(photoKey)}`}
                             alt={'Catch Photo'}
                             className="h-40 w-full rounded-lg object-cover"
                         />

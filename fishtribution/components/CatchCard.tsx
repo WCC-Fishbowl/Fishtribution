@@ -28,7 +28,7 @@ export default function CatchRow({
             <div className="flex w-32 shrink-0 flex-col gap-1">
                 <img
                     src={catchRecord.imageKeys.length
-                        ? `/api/files/catch_photos/${encodeURIComponent(catchRecord.imageKeys[0])}`
+                        ? `/api/files/catch_previews/${encodeURIComponent(catchRecord.imageKeys[0])}`
                         : catchRecord.taxonImageKey
                             ? `/api/files/taxon_photos/${encodeURIComponent(catchRecord.taxonImageKey)}`
                             : "/api/files/taxon_photos/betta.jpg"
@@ -96,7 +96,7 @@ export function CatchTile({
         <button type="button" className={combinedClasses} {...props}>
             <img
                 src={catchRecord.imageKeys.length
-                    ? `/api/files/catch_photos/${encodeURIComponent(catchRecord.imageKeys[0])}`
+                    ? `/api/files/catch_previews/${encodeURIComponent(catchRecord.imageKeys[0])}`
                     : catchRecord.taxonImageKey 
                         ? `/api/files/taxon_photos/${encodeURIComponent(catchRecord.taxonImageKey)}`
                         : "betta.jpg"
