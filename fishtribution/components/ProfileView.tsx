@@ -34,7 +34,7 @@ export default function ProfileView({ profile }: { profile: Profile }) {
             id: 1, 
             image: profile.mostRecentCatch_key ? `api/files/catch_photos/${profile.mostRecentCatch_key}` : '/betta.jpg', 
             label: 'Catch History', 
-            href: '/catch-history' 
+            href: '/history'
         },
     ]
 
