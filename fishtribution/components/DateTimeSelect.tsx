@@ -35,7 +35,7 @@ export default function DateTimeInput({
         <input
             type="datetime-local"
             className={combinedClasses}
-            onClick={(e) => e.currentTarget.showPicker()}
+            onClick={(e) => e.currentTarget.showPicker?.()}
             {...props}
         />
     );

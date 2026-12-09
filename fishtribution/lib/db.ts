@@ -1,7 +1,7 @@
 import { neon } from '@neondatabase/serverless';
 
 import { CatchWithRelations } from '@/types/CatchWithRelations';
-import { Catch } from '@/types/Catch';
+import { Catch, CatchSubmission } from '@/types/Catch';
 import { FishTaxon } from '@/types/FishTaxon';
 import { CatchWithRelationsSearch } from '@/types/CatchWithRelations';
 import { Point } from 'geojson';
@@ -336,43 +336,23 @@ export async function getTaxonById(taxonId: string): Promise<FishTaxon | null> {
   return data[0] as FishTaxon;
 }
 
-export async function submitCatch(session: Session, submission: Catch,) {
+export async function submitCatch(session: Session, submission: CatchSubmission) {
   const data = await sql`
-    INSERT INTO catches (
-      catch_id,
-      taxon_id,
-      user_id,
-      pos,
-      length_cm,
-      weight_kg,
-      bait_or_lure,
-      notes,
-      caught_at,
-      created_at,
-      updated_at,
-      deleted_at
-    )
-    VALUES (
-      ${submission.catch_id},
-      ${submission.taxon_id},
-      ${session.user.id},
-      ${submission.pos
-        ? sql`ST_SetSRID(ST_GeomFromGeoJSON(${JSON.stringify(submission.pos)}), 4326)`
-        : null
-      },
-      ${submission.length_cm},
-      ${submission.weight_kg},
-      ${submission.bait_or_lure},
-      ${submission.notes},
-      ${submission.caught_at},
-      ${submission.created_at},
-      ${submission.updated_at},
-      ${submission.deleted_at}
-    )
-    RETURNING *;
-  `
+    INSERT INTO catches (catch_id, taxon_id, user_id, pos, length_cm, weight_kg, bait_or_lure, notes, caught_at)
+    SELECT ${submission.catch_id}, taxon_id, ${session.user.id},
+      ST_SetSRID(ST_GeomFromGeoJSON(${submission.pos ? JSON.stringify(submission.pos) : null}), 4326)::geography,
+      ${submission.length_cm}, ${submission.weight_kg}, ${submission.bait_or_lure}, ${submission.notes},
+      ${submission.caught_at.toISOString()}
+    FROM fish_taxa
+    WHERE taxon_id = ${submission.taxon_id}
+      AND regexp_replace(lower(scientific_name), '[^a-z0-9]', '', 'g') <> 'deletedfish'
+      AND regexp_replace(lower(common_name), '[^a-z0-9]', '', 'g') <> 'deletedfish'
+    ON CONFLICT (catch_id) DO NOTHING
+    RETURNING catch_id
+  `;
 
-  return data[0];
+  if (data[0] || await ownsCatch(session, submission.catch_id)) return submission.catch_id;
+  throw new Error('Catch could not be saved.');
 }
 
 export async function uploadTaxonImage(
@@ -432,26 +412,29 @@ export async function uploadCatchImage(
   fileSize: number,
   width?: number,
   height?: number,
+  imageId = crypto.randomUUID(),
 ) {
   const uid = session.user.id;
   const data = await sql`
-    INSERT INTO catch_images (catch_id, s3_key, width, height, file_size)
-    SELECT ${catchId}, ${key}, ${width ?? null}, ${height ?? null}, ${fileSize}
+    INSERT INTO catch_images (image_id, catch_id, s3_key, width, height, file_size)
+    SELECT ${imageId}, ${catchId}, ${key}, ${width ?? null}, ${height ?? null}, ${fileSize}
     WHERE EXISTS (
-      SELECT 1
-      FROM catches
+      SELECT 1 FROM catches
       WHERE catch_id = ${catchId}
         AND user_id = ${uid}
         AND (to_jsonb(catches)->>'deleted_at') IS NULL
     )
+    ON CONFLICT (image_id) DO NOTHING
     RETURNING image_id;
   `;
-  
-  if (!data || data.length === 0) {
-    throw new Error("Unauthorized or invalid taxon ID.");
-  }
 
-  return data;
+  if (data.length) return data;
+  return sql`
+    SELECT image_id FROM catch_images
+    JOIN catches USING (catch_id)
+    WHERE image_id = ${imageId} AND catch_id = ${catchId} AND s3_key = ${key}
+      AND user_id = ${uid} AND (to_jsonb(catches)->>'deleted_at') IS NULL
+  `;
 }
 
 export async function getImageKeyForTaxon(
