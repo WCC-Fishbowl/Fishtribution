@@ -324,16 +324,6 @@ export async function getTaxonById(taxonId: string): Promise<FishTaxon | null> {
 }
 
 export async function submitCatch(session: Session, submission: Catch,) {
-  console.log('[Catch Upload] User ID:', session.user.id);
-
-  const user = await sql`
-    SELECT user_id
-    FROM users
-    WHERE email = ${"fake@email.com"}
-  `;
-
-  console.log('[Catch Upload] User with fake@email.com:', user);
-
   const data = await sql`
     INSERT INTO catches (
       catch_id,
@@ -370,6 +360,24 @@ export async function submitCatch(session: Session, submission: Catch,) {
   `
 
   return data[0];
+}
+
+export async function deleteCatch(session: Session, catchId: string) {
+  await sql`
+    UPDATE catches
+    SET deleted_at = NOW()
+    WHERE catch_id = ${catchId};
+  `;
+
+  const data = await sql`
+    SELECT *
+    FROM catches
+    WHERE catch_id = ${catchId};
+  `;
+
+  console.log("DELETING: " + data[0].deleted_at);
+
+
 }
 
 export async function uploadTaxonImage(
