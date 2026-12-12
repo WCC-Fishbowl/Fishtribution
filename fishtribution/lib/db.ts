@@ -190,17 +190,15 @@ export async function getCatchesWithRelations(
         OR catches.caught_at < ${params.date_select}
       ) AND (
         (
-          ${params.time_start_select}::time IS NULL
-          OR ${params.time_end_select}::time IS NULL
-        ) OR (
-          ${params.time_start_select} <= ${params.time_end_select}
-          AND catches.caught_at::time >= ${params.time_start_select}
-          AND catches.caught_at::time <= ${params.time_end_select}
-        ) OR (
-          ${params.time_start_select} > ${params.time_end_select}
-          AND (
-            catches.caught_at::time >= ${params.time_start_select}
-            OR catches.caught_at::time <= ${params.time_end_select}
+          catches.caught_at::time >= COALESCE(${params.time_start_select}::time, '00:00'::time)
+          AND catches.caught_at::time <= COALESCE(${params.time_end_select}::time, '23:59'::time)
+        )
+        AND (
+          COALESCE(${params.time_start_select}::time, '00:00'::time)
+          <= COALESCE(${params.time_end_select}::time, '23:59'::time)
+          OR (
+            catches.caught_at::time >= COALESCE(${params.time_start_select}::time, '00:00'::time)
+            OR catches.caught_at::time <= COALESCE(${params.time_end_select}::time, '23:59'::time)
           )
         )
       )
