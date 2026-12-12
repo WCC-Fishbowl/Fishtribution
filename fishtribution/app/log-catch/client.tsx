@@ -104,7 +104,7 @@ export default function LogCatchClient({ user_id }: LogCatchClientProps) {
             setRunning(false); 
         };
 
-        worker.postMessage({ type: 'init', modelUrl: '/models/best_w8a32.tflite' });
+        worker.postMessage({ type: 'init', modelUrl: '/models/yolo26s-fishID-v2-best_w8a32.tflite' });
 
         return () => worker.terminate();
     }, []);
