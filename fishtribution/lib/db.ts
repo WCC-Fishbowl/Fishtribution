@@ -186,8 +186,8 @@ export async function getCatchesWithRelations(
           )`
         }
       ) AND (
-        ${params.date_select}::date IS NULL
-        OR catches.caught_at < ${params.date_select}
+        catches.caught_at::date >= COALESCE(${params.date_start_select}::date, '-infinity'::date)
+        AND catches.caught_at::date <= COALESCE(${params.date_end_select}::date, 'infinity'::date)
       ) AND (
         (
           catches.caught_at::time >= COALESCE(${params.time_start_select}::time, '00:00'::time)
