@@ -454,7 +454,6 @@ export default function LogCatchClient({ user_id }: LogCatchClientProps) {
                     value={baitOrLure ? baitOrLure : "unknown"}
                     onChange={(e) => {
                         setBaitOrLure(e.target.value);
-                        console.log("SET BAIT:" + e.target.value);
                     }}
                 >
                     <option value="unknown">None/Unknown</option>

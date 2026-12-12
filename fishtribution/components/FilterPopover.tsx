@@ -70,7 +70,7 @@ export default function FilterPopover({
                 
                 {/* Row 2: Search */}
                 <div className="flex flex-col w-full">
-                    <p className="text-[8px] ml-1"><span className="text-[11px] font-bold font-title">Search</span> (tuna|user:john_s|taxon:Salmo)</p>
+                    <p className="text-[8px] ml-1"><span className="text-[11px] font-bold font-title">Search Fish or User</span> (e.g. tuna,John)</p>
                     <TextInput
                         className="w-full h-8"
                         placeholder="Search..."
@@ -158,31 +158,21 @@ export default function FilterPopover({
                 <div className="flex justify-center">
                     <Button
                         onClick={() => {
-                            const user_searches: string[] = [];
-                            const taxon_searches: string[] = [];
-                            const searches: string[] = [];
-
-                            searchInput.split(",").forEach((substring) => {
-                                const search = substring.toLowerCase().trim();
-                                if (!search) return;
-                                if (search.startsWith("user:")) {
-                                    user_searches.push(search.slice(5).trim());
-                                } else if (search.startsWith("taxon:")) {
-                                    taxon_searches.push(search.slice(6).trim());
-                                } else {
-                                    searches.push(search);
-                                }
-                            });
+                            const searches = searchInput
+                                .split(",")
+                                .map((substring) => substring.toLowerCase().trim())
+                                .filter((search) => search.length > 0);
 
                             setFilters((prev) => ({
                                 ...prev,
-                                user_searches: user_searches.length > 0 ? user_searches : null,
-                                taxon_searches: taxon_searches.length > 0 ? taxon_searches : null,
                                 searches: searches.length > 0 ? searches : null,
                             }));
+
                             submit();
                         }}
-                    >Apply Filters</Button>
+                    >
+                        Apply Filters
+                    </Button>
                 </div>
             </div>
         </div>

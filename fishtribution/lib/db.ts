@@ -168,33 +168,7 @@ export async function getCatchesWithRelations(
             OR users.username ILIKE '%' || term || '%'
             OR users.display_name ILIKE '%' || term || '%'
         )
-      ) AND (
-        ${params.taxon_searches}::text[] IS NULL
-        OR EXISTS (
-          SELECT 1
-          FROM unnest(${params.taxon_searches}::text[]) AS term
-          WHERE
-            fish_taxa.common_name ILIKE '%' || term || '%'
-            OR fish_taxa.scientific_name ILIKE '%' || term || '%'
-        )
-      ) AND (
-        ${params.user_searches}::text[] IS NULL
-        OR EXISTS (
-          SELECT 1
-          FROM unnest(${params.user_searches}::text[]) AS term
-          WHERE
-            users.username ILIKE '%' || term || '%'
-            OR users.display_name ILIKE '%' || term || '%'
-        )
         ${session ? sql`OR users.user_id = ${session.user.id}` : sql``}
-      ) AND (
-        ${params.bait_lure_select}::text IS NULL
-        OR ${params.bait_lure_select} = 'exclude'
-        OR (
-          ${params.bait_lure_select} = 'unknown'
-          AND catches.bait_or_lure IS NULL
-        )
-        OR catches.bait_or_lure = ${params.bait_lure_select}
       ) AND (
         ${user_loc == null
           ? sql`TRUE`
@@ -220,13 +194,13 @@ export async function getCatchesWithRelations(
           OR ${params.time_end_select}::time IS NULL
         ) OR (
           ${params.time_start_select} <= ${params.time_end_select}
-          AND catches.caught_at >= ${params.time_start_select}
-          AND catches.caught_at <= ${params.time_end_select}
+          AND catches.caught_at::time >= ${params.time_start_select}
+          AND catches.caught_at::time <= ${params.time_end_select}
         ) OR (
           ${params.time_start_select} > ${params.time_end_select}
           AND (
-            catches.caught_at >= ${params.time_start_select}
-            OR catches.caught_at <= ${params.time_end_select}
+            catches.caught_at::time >= ${params.time_start_select}
+            OR catches.caught_at::time <= ${params.time_end_select}
           )
         )
       )
