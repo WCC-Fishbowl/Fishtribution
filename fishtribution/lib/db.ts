@@ -190,6 +190,10 @@ export async function getCatchesWithRelations(
       ) AND (
         ${params.bait_lure_select}::text IS NULL
         OR ${params.bait_lure_select} = 'exclude'
+        OR (
+          ${params.bait_lure_select} = 'unknown'
+          AND catches.bait_or_lure IS NULL
+        )
         OR catches.bait_or_lure = ${params.bait_lure_select}
       ) AND (
         ${user_loc == null
@@ -302,8 +306,6 @@ export async function getCatchById(catchId: string): Promise<CatchWithRelations 
     return null;
   }
 
-  console.log("Bait/Lure: " + catchRecord.bait_or_lure)
-
   return {
     catchRecord: catchRecord as Catch,
     user: user as User,
@@ -361,8 +363,6 @@ export async function submitCatch(session: Session, submission: Catch,) {
     )
     RETURNING *;
   `
-
-  console.log("SUBMIT BAIT:" + submission.bait_or_lure)
 
   return data[0];
 }
