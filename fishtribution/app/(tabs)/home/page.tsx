@@ -15,8 +15,8 @@ const DEFAULT_LON = '-84.5555'
 
 async function getGeoIP(): Promise<Point> {
   const h = await headers();
-  const lat = parseFloat(h.get('x-vercel-latitude') ?? DEFAULT_LAT);
-  const lon = parseFloat(h.get('x-vercel-longitude') ?? DEFAULT_LON);
+  const lat = parseFloat(h.get('x-vercel-ip-latitude') ?? DEFAULT_LAT);
+  const lon = parseFloat(h.get('x-vercel-ip-longitude') ?? DEFAULT_LON);
 
   console.log("Fallback fell back to ", lon, lat);
 
