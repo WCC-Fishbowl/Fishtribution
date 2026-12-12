@@ -32,9 +32,10 @@ const feeds: FeedType[] = ['Global', 'Local', 'User'];
 
 type HomeClientProps = {
     catchesParam: (CatchWithRelations & { taxonImageKey: string | null })[] | null;
+    fallbackLocation: Point
 };
 
-export default function HomeClient({ catchesParam }: HomeClientProps) {
+export default function HomeClient({ catchesParam, fallbackLocation }: HomeClientProps) {
   const [selectedFeed, setSelectedFeed] = useState<"User" | "Local" | "Global">('Global')
   const [catches, setCatches] = useState(catchesParam);
   const [isLoading, setIsLoading] = useState(false);
@@ -49,19 +50,21 @@ export default function HomeClient({ catchesParam }: HomeClientProps) {
     window.scrollTo(0, 0);
   }, []);
 
-useEffect(() => {
-  (async () => {
-    setIsLoading(true);
-    try {
-      const location = await useLocationStore.getState().getLocation();
-      setUserLoc(location);
-    } catch {
-      setUserLoc(null);
-    } finally {
-      setIsLoading(false);
-    }
-  })();
-}, []);
+  useEffect(() => {
+    (async () => {
+      setIsLoading(true);
+      try {
+        const location = await useLocationStore.getState().getLocation();
+        setUserLoc(location ?? fallbackLocation);
+      } catch {
+        setUserLoc(fallbackLocation);
+      } finally {
+        setIsLoading(false);
+      }
+
+      console.log(userLoc)
+    })();
+  }, [setUserLoc, fallbackLocation, userLoc]);
 
   const hasLoadedInitial = catches !== null;
 
