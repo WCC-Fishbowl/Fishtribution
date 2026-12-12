@@ -39,7 +39,7 @@ export default function LogCatchClient({ user_id }: LogCatchClientProps) {
     const [selectedLocation, setSelectedLocation] = useState<Point | null>(null);
     const [length, setLength] = useState<number | null>(null);
     const [weight, setWeight] = useState<number | null>(null);
-    const [baitOrLure, setBaitOrLure] = useState<string | null>(null);
+    const [baitOrLure, setBaitOrLure] = useState<string>("unknown");
     const [caughtAt, setCaughtAt] = useState<string>('');
     const [notes, setNotes] = useState<string | null>(null);
     const [photos, setPhotos] = useState<{ id: string, file: File }[]>([]);
@@ -452,7 +452,10 @@ export default function LogCatchClient({ user_id }: LogCatchClientProps) {
                     name="bait-or-lure"
                     className="mb-2"
                     value={baitOrLure ? baitOrLure : "unknown"}
-                    onChange={(e) => setBaitOrLure(e.target.value)}
+                    onChange={(e) => {
+                        setBaitOrLure(e.target.value);
+                        console.log("SET BAIT:" + e.target.value);
+                    }}
                 >
                     <option value="unknown">None/Unknown</option>
                     <option value="eggs">Eggs/Spawn</option>

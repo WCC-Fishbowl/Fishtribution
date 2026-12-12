@@ -189,6 +189,7 @@ export async function getCatchesWithRelations(
         ${session ? sql`OR users.user_id = ${session.user.id}` : sql``}
       ) AND (
         ${params.bait_lure_select}::text IS NULL
+        OR ${params.bait_lure_select} = 'exclude'
         OR catches.bait_or_lure = ${params.bait_lure_select}
       ) AND (
         ${user_loc == null
@@ -301,6 +302,8 @@ export async function getCatchById(catchId: string): Promise<CatchWithRelations 
     return null;
   }
 
+  console.log("Bait/Lure: " + catchRecord.bait_or_lure)
+
   return {
     catchRecord: catchRecord as Catch,
     user: user as User,
@@ -324,16 +327,6 @@ export async function getTaxonById(taxonId: string): Promise<FishTaxon | null> {
 }
 
 export async function submitCatch(session: Session, submission: Catch,) {
-  console.log('[Catch Upload] User ID:', session.user.id);
-
-  const user = await sql`
-    SELECT user_id
-    FROM users
-    WHERE email = ${"fake@email.com"}
-  `;
-
-  console.log('[Catch Upload] User with fake@email.com:', user);
-
   const data = await sql`
     INSERT INTO catches (
       catch_id,
@@ -368,6 +361,8 @@ export async function submitCatch(session: Session, submission: Catch,) {
     )
     RETURNING *;
   `
+
+  console.log("SUBMIT BAIT:" + submission.bait_or_lure)
 
   return data[0];
 }
