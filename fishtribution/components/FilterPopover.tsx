@@ -22,7 +22,6 @@ export default function FilterPopover({
     setFilters,
     submit,
     className = '',
-    children,
     ...props
 }: FilterPopoverProps) {
     const baseClasses = 'absolute right-0 top-full w-53 z-50 mt-2 mr-2 bg-white border-1 border-slate-300 rounded-md p-2 drop-shadow-md';
@@ -70,7 +69,7 @@ export default function FilterPopover({
                 
                 {/* Row 2: Search */}
                 <div className="flex flex-col w-full">
-                    <p className="text-[8px] ml-1"><span className="text-[11px] font-bold font-title">Search</span> (tuna|user:john_s|taxon:Salmo)</p>
+                    <p className="text-[8px] ml-1"><span className="text-[11px] font-bold font-title">Search Fish or User</span> (e.g. tuna,John)</p>
                     <TextInput
                         className="w-full h-8"
                         placeholder="Search..."
@@ -109,17 +108,30 @@ export default function FilterPopover({
                     </DropdownSelect>
                 </div>
 
-                {/* Row 4: Date */}
-                <div className="flex flex-col w-full">
-                    <p className="text-[11px] font-bold font-title ml-1">Before:</p>
-                    <div className="w-full h-8 border-1 border-slate-300 hover:bg-gray-100 rounded-md items-center p-1">
+                {/* Row 4: Date range */}
+                <div className="flex w-full items-center gap-1 border-1 border-slate-300 rounded-md p-1">
+                    <div className="flex flex-col w-full">
+                        <p className="text-[11px] font-bold font-title ml-1">From:</p>
                         <input
                             type="date"
-                            className="w-full self-center appearance-none text-[11px]"
-                            value={filters.date_select ?? ""}
+                            className="min-w-0 h-6 flex-1 text-xs border-slate-300 border-1 hover:bg-gray-100 rounded-sm"
+                            value={filters.date_start_select ?? ""}
                             onChange={(e) => setFilters((prev) => ({
                                 ...prev,
-                                date_select: e.target.value || null,
+                                date_start_select: e.target.value || null,
+                            }))}
+                        />
+                    </div>
+                    <p className="text-md">:</p>
+                    <div className="flex flex-col w-full">
+                        <p className="text-[11px] font-bold font-title ml-1">To:</p>
+                        <input
+                            type="date"
+                            className="min-w-0 h-6 flex-1 text-xs border-slate-300 border-1 hover:bg-gray-100 rounded-sm"
+                            value={filters.date_end_select ?? ""}
+                            onChange={(e) => setFilters((prev) => ({
+                                ...prev,
+                                date_end_select: e.target.value || null,
                             }))}
                         />
                     </div>
@@ -158,31 +170,21 @@ export default function FilterPopover({
                 <div className="flex justify-center">
                     <Button
                         onClick={() => {
-                            const user_searches: string[] = [];
-                            const taxon_searches: string[] = [];
-                            const searches: string[] = [];
-
-                            searchInput.split(",").forEach((substring) => {
-                                const search = substring.toLowerCase().trim();
-                                if (!search) return;
-                                if (search.startsWith("user:")) {
-                                    user_searches.push(search.slice(5).trim());
-                                } else if (search.startsWith("taxon:")) {
-                                    taxon_searches.push(search.slice(6).trim());
-                                } else {
-                                    searches.push(search);
-                                }
-                            });
+                            const searches = searchInput
+                                .split(",")
+                                .map((substring) => substring.toLowerCase().trim())
+                                .filter((search) => search.length > 0);
 
                             setFilters((prev) => ({
                                 ...prev,
-                                user_searches: user_searches.length > 0 ? user_searches : null,
-                                taxon_searches: taxon_searches.length > 0 ? taxon_searches : null,
                                 searches: searches.length > 0 ? searches : null,
                             }));
+
                             submit();
                         }}
-                    >Apply Filters</Button>
+                    >
+                        Apply Filters
+                    </Button>
                 </div>
             </div>
         </div>

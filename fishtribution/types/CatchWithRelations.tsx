@@ -15,7 +15,8 @@ export type CatchWithRelationsSearch = {
     user_searches: string[] | null;
     bait_lure_select: string | null;
     use_location: boolean;
-    date_select: string | null;
+    date_start_select: string | null;
+    date_end_select: string | null;
     time_start_select: string | null;
     time_end_select: string | null;
     offset: number;
@@ -27,7 +28,8 @@ export const defaultCatchWithRelationsSearch: CatchWithRelationsSearch = {
     user_searches: null,
     bait_lure_select: null,
     use_location: false,
-    date_select: null,
+    date_start_select: null,
+    date_end_select: null,
     time_start_select: null,
     time_end_select: null,
     offset: 0,
