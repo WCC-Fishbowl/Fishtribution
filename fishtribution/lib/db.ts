@@ -366,13 +366,8 @@ export async function deleteCatch(session: Session, catchId: string) {
   await sql`
     UPDATE catches
     SET deleted_at = NOW()
-    WHERE catch_id = ${catchId};
-  `;
-
-  const data = await sql`
-    SELECT *
-    FROM catches
-    WHERE catch_id = ${catchId};
+    WHERE catch_id = ${catchId}
+    AND user_id = ${session.user.id};
   `;
 }
 
