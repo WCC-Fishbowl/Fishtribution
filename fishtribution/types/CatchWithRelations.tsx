@@ -11,8 +11,6 @@ export type CatchWithRelations = {
 
 export type CatchWithRelationsSearch = {
     searches: string[] | null;
-    taxon_searches: string[] | null;
-    user_searches: string[] | null;
     bait_lure_select: string | null;
     use_location: boolean;
     date_start_select: string | null;
@@ -24,8 +22,6 @@ export type CatchWithRelationsSearch = {
 
 export const defaultCatchWithRelationsSearch: CatchWithRelationsSearch = {
     searches: null,
-    taxon_searches: null,
-    user_searches: null,
     bait_lure_select: null,
     use_location: false,
     date_start_select: null,

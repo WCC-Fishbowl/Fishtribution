@@ -12,7 +12,7 @@ type FilterPopoverProps = React.HTMLAttributes<HTMLDivElement> & {
     onClose: () => void;
     filters: CatchWithRelationsSearch;
     setFilters: React.Dispatch<React.SetStateAction<CatchWithRelationsSearch>>;
-    submit: () => Promise<void>;
+    submit: (override?: CatchWithRelationsSearch) => Promise<void>;
 };
 
 export default function FilterPopover({
@@ -175,12 +175,12 @@ export default function FilterPopover({
                                 .map((substring) => substring.toLowerCase().trim())
                                 .filter((search) => search.length > 0);
 
-                            setFilters((prev) => ({
-                                ...prev,
+                            const newFilters = {
+                                ...filters,
                                 searches: searches.length > 0 ? searches : null,
-                            }));
-
-                            submit();
+                            };
+                            setFilters(newFilters);
+                            submit(newFilters);
                         }}
                     >
                         Apply Filters

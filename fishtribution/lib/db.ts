@@ -149,8 +149,11 @@ export async function getMostRecentCatchForUser(session: Session) {
 export async function getCatchesWithRelations(
   session: Session | null,
   user_loc: Point | null,
+  user_feed: boolean,
   params: CatchWithRelationsSearch,
 ): Promise<CatchWithRelations[]> {
+  if (user_feed && !session) return [];
+  const ownerId = user_feed ? session!.user.id : null;
   const catches = await sql`
     SELECT catches.*
     FROM catches
@@ -168,7 +171,8 @@ export async function getCatchesWithRelations(
             OR users.username ILIKE '%' || term || '%'
             OR users.display_name ILIKE '%' || term || '%'
         )
-        ${session ? sql`OR users.user_id = ${session.user.id}` : sql``}
+      ) AND (
+        ${ownerId}::text IS NULL OR catches.user_id = ${ownerId}
       ) AND (
         ${user_loc == null
           ? sql`TRUE`
@@ -185,6 +189,14 @@ export async function getCatchesWithRelations(
             15000
           )`
         }
+      ) AND (
+        ${params.bait_lure_select}::text IS NULL
+        OR ${params.bait_lure_select} = 'exclude'
+        OR (
+          ${params.bait_lure_select} = 'unknown'
+          AND catches.bait_or_lure IS NULL
+        )
+        OR catches.bait_or_lure = ${params.bait_lure_select}
       ) AND (
         catches.caught_at::date >= COALESCE(${params.date_start_select}::date, '-infinity'::date)
         AND catches.caught_at::date <= COALESCE(${params.date_end_select}::date, 'infinity'::date)
