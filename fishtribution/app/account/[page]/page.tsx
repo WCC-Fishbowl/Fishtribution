@@ -5,15 +5,15 @@ export const dynamic = 'force-dynamic';
 export const dynamicParams = false;
 
 export function generateStaticParams() {
-  return Object.values(accountViewPaths).map((path) => ({ path }));
+  return Object.values(accountViewPaths).map((page) => ({ page }));
 }
 
-export default async function AccountPage({ params }: { params: Promise<{ path: string }> }) {
-  const { path } = await params;
+export default async function AccountPage({ params }: { params: Promise<{ page: string }> }) {
+  const { page } = await params;
 
   return (
     <main className="container p-4 md:p-6">
-      <AccountView path={path} />
+      <AccountView path={page} />
     </main>
   );
 }
