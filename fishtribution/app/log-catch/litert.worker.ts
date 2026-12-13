@@ -29,11 +29,16 @@ function preprocess(bitmap: ImageBitmap): Float32Array {
   return out;
 }
 
+function isIOS() : boolean {
+  return /iPad|iPod|iPhone/.test(navigator.userAgent);
+}
+
 self.onmessage = async (e: MessageEvent<InMsg>) => {
   const msg = e.data;
   try {
     if (msg.type === 'init') {
-      await loadLiteRt(new URL('litert/litert_wasm_internal.js', self.location.origin).href);
+      const litertWasmURL = isIOS() ? 'litert/litert_wasm_compat_internal.js' : 'litert/litert_wasm_internal.js';
+      await loadLiteRt(new URL(litertWasmURL, self.location.origin).href);
       console.warn("load ok")
       model = await loadAndCompile(msg.modelUrl, { accelerator: 'wasm' });
       self.postMessage({ type: 'ready' });
@@ -69,7 +74,7 @@ self.onmessage = async (e: MessageEvent<InMsg>) => {
       }
 
       // Only send result if we found a valid class ID and it's above 0.1 threshold
-      if (topClassId >= 0 && topClassId < 22 && maxProb > 0.05) {
+      if (topClassId >= 0 && topClassId < 22 && maxProb > 0.1) {
         for (const t of results.slice(1)) t.delete();
 
         self.postMessage(
