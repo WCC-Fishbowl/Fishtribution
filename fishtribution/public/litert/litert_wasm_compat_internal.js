@@ -55,13 +55,13 @@ if (typeof __filename != "undefined") {
 }
 
 // `/` should be present at the end if `scriptDirectory` is not empty
-var scriptDirectory = "";
+var scriptDirectory = "litert/";
 
 function locateFile(path) {
   if (Module["locateFile"]) {
     return Module["locateFile"](path, scriptDirectory);
   }
-  return scriptDirectory + path;
+  return new URL('litert/' + path, self.location.origin);
 }
 
 // Hooks that are implemented differently in different runtime environments.
@@ -329,7 +329,7 @@ async function instantiateArrayBuffer(binaryFile, imports) {
 }
 
 async function instantiateAsync(binary, binaryFile, imports) {
-  if (!binary && !isFileURI(binaryFile) && !ENVIRONMENT_IS_NODE) {
+  if (!binary && !ENVIRONMENT_IS_NODE) {
     try {
       var response = fetch(binaryFile, {
         credentials: "same-origin"
