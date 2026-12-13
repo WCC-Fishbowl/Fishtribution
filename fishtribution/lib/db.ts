@@ -41,44 +41,27 @@ export async function getTestData() {
   return data;
 }
 
-export async function checkIfUserExists(
-  session: Session
-) {
+export async function provisionUser(session: Session) {
   const uid = session.user.id;
-  const [row] = await sql`
-    SELECT COUNT(*) AS exists_count
-    FROM users
-    WHERE user_id = ${uid};
-  `
-  return row.exists_count > 0;
-}
+  const username = (session.user.name?.trim() || session.user.email.split('@')[0] || 'angler').slice(0, 50);
 
-export async function insertNewUser(
-  session: Session, 
-  username: string, 
-  email: string,
-) {
-  const uid = session.user.id;
-  const data = await sql`
-    INSERT INTO users (user_id, username, email, role)
-    VALUES (${uid}, ${username}, ${email}, 'angler')
-    ON CONFLICT (user_id) DO NOTHING;
-  `
-  
-  return data;
-}
-
-export async function insertUserSettings(
-  session: Session
-) {
-  const uid = session.user.id;
-  const data = await sql`
-    INSERT INTO user_settings (user_id)
-    VALUES (${uid})
-    ON CONFLICT (user_id) DO NOTHING;
-  `
-
-  return data;
+  await sql.transaction([
+    sql`
+      INSERT INTO users (user_id, username, email, role)
+      VALUES (${uid}, ${username}, ${session.user.email}, 'angler')
+      ON CONFLICT DO NOTHING
+    `,
+    sql`
+      INSERT INTO users (user_id, username, email, role)
+      VALUES (${uid}, ${`angler-${uid}`}, ${session.user.email}, 'angler')
+      ON CONFLICT (user_id) DO NOTHING
+    `,
+    sql`
+      INSERT INTO user_settings (user_id)
+      VALUES (${uid})
+      ON CONFLICT (user_id) DO NOTHING
+    `,
+  ]);
 }
 
 export async function deleteUser(session: Session) {

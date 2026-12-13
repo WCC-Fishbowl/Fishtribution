@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { AuthClientView } from './client';
 import { authViewPaths } from "@neondatabase/auth-ui/server";
 
@@ -20,6 +21,8 @@ export default async function AuthPage({
     <main className="container mx-auto flex min-h-screen flex-col items-center justify-center p-4">
       {/* Feed the page dynamic param into your Client-Isolated View */}
       <AuthClientView page={page} />
+      {page === authViewPaths.SIGN_IN && <Link className="mt-4 rounded bg-white px-3 py-2 font-medium text-sky-800 underline" href="/auth/sign-up">Create an account</Link>}
+      {page === authViewPaths.SIGN_UP && <Link className="mt-4 rounded bg-white px-3 py-2 font-medium text-sky-800 underline" href="/auth/sign-in">Sign in instead</Link>}
     </main>
   );
 }
