@@ -242,6 +242,9 @@ export async function getCatchesWithRelations(
             OR catches.caught_at <= ${params.time_end_select}
           )
         )
+      ) AND (
+        ${params.show_deleted} IS TRUE
+        OR catches.deleted_at IS NULL
       )
     ORDER BY catches.caught_at DESC, catches.catch_id
     LIMIT 20

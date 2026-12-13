@@ -18,6 +18,7 @@ export type CatchWithRelationsSearch = {
     date_select: string | null;
     time_start_select: string | null;
     time_end_select: string | null;
+    show_deleted: boolean;
     offset: number;
 }
 
@@ -30,5 +31,6 @@ export const defaultCatchWithRelationsSearch: CatchWithRelationsSearch = {
     date_select: null,
     time_start_select: null,
     time_end_select: null,
+    show_deleted: false,
     offset: 0,
 }
