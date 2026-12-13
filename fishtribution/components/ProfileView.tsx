@@ -8,6 +8,8 @@ import {
     MapPinIcon,
     PencilSquareIcon,
 } from '@heroicons/react/24/outline'
+import ConfirmPopover from '@/components/ConfirmPopover'
+
 
 export type Profile = {
     username: string
@@ -27,6 +29,10 @@ export default function ProfileView({ profile }: { profile: Profile }) {
         const file = e.target.files?.[0]
         if (!file) return
         setAvatar(URL.createObjectURL(file)) // preview only; not saved yet
+    }
+
+    const logout = async () => {
+        window.location.replace('/auth/sign-out')
     }
 
     const cards = [
@@ -85,6 +91,12 @@ export default function ProfileView({ profile }: { profile: Profile }) {
                             {profile.location ?? 'Location not set'}
                         </p>
                     </div>
+                </div>
+
+                <div className="flex items-center basis-3/12 flex-col">
+                    <ConfirmPopover title = "Are you sure you want to log out?" confirmText='Logout' cancelText='Nevermind' description='' onConfirm={logout}>
+                        <button className='self-center text-red-500 py-1 px-2 border border-blue-500 hover:bg-red-600 bg-transparent hover:text-white rounded'>Logout</button>
+                    </ConfirmPopover>
                 </div>
             </section>
             
