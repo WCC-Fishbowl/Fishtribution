@@ -374,10 +374,6 @@ export async function deleteCatch(session: Session, catchId: string) {
     FROM catches
     WHERE catch_id = ${catchId};
   `;
-
-  console.log("DELETING: " + data[0].deleted_at);
-
-
 }
 
 export async function uploadTaxonImage(
