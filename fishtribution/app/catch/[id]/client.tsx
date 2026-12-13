@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeftIcon } from "@heroicons/react/24/solid";
 import { CatchWithRelations } from "@/types/CatchWithRelations";
+import { useState } from "react";
 
 interface CatchClientProps {
     catchData: CatchWithRelations & { taxonImageKey: string | null } | null;
@@ -12,6 +13,8 @@ interface CatchClientProps {
 
 export default function CatchClient({ catchData }: CatchClientProps) {
     const router = useRouter();
+    const [lbOpen, setLbOpen] = useState(false);
+    const [openPhoto, setOpenPhoto] = useState<string | null>(null);
 
     return (
         <main className="flex min-h-screen flex-col px-6 pb-8 pt-6 font-sans">
@@ -45,6 +48,10 @@ export default function CatchClient({ catchData }: CatchClientProps) {
                         <CatchPhotoScroller
                             className="my-4 justify-center"
                             viewPhotos={catchData.imageKeys}
+                            onView={(imageKey) => setOpenPhoto?.(imageKey)}
+                            openPhoto={openPhoto}
+                            lbOpen={lbOpen}
+                            setLbOpen={setLbOpen}
                         />
                         <p className="font-title text-sm text-zinc-500">
                             {`Caught by: ${catchData.user.username} ・ ${catchData.catchRecord.caught_at.toLocaleDateString()}`}
