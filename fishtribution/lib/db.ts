@@ -120,6 +120,28 @@ export async function getUserSettings(session: Session) {
   return data;
 }
 
+export async function saveUserSettings(
+  session: Session,
+  settings: {
+    profile_visibility: string
+    notifications_enabled: boolean
+    preferred_length_unit: string
+    preferred_weight_unit: string
+  },
+) {
+  const uid = session.user.id;
+  const data = await sql`
+    UPDATE user_settings
+    SET profile_visibility = ${settings.profile_visibility},
+        notifications_enabled = ${settings.notifications_enabled},
+        preferred_length_unit = ${settings.preferred_length_unit},
+        preferred_weight_unit = ${settings.preferred_weight_unit}
+    WHERE user_id = ${uid};
+  `
+
+  return data;
+}
+
 export async function getUserProfile(session: Session) {
   const uid = session.user.id;
   const data = await sql`SELECT display_name, username, email, description, role, created_at,
