@@ -113,6 +113,7 @@ export default function FishCatchMap({
         if (!Number.isFinite(featureLongitude) || !Number.isFinite(featureLatitude)) return;
         const anchoredLongitude = featureLongitude + 360 * Math.round((event.lngLat.lng - featureLongitude) / 360);
         const id = String(feature.properties?.taxon_id ?? "");
+        const catch_id = String(feature.properties?.catch_id ?? "");
         const name = speciesRef.current.get(id) || "Fish catch";
         const date = feature.properties?.caught_at ? new Date(feature.properties.caught_at) : null;
         console.log(date);
@@ -122,10 +123,12 @@ export default function FishCatchMap({
           timeStyle: 'short', 
         });
 
-        const message = date ? `${name}\n${date_fmt.format(date)}` : name;
-        new mapboxgl.Popup({ closeButton: true })
+        const formattedDate = date ? `<p class=\"col-span-3 self-justify-end row-span-1 text-wrap text-xs\">${date_fmt.format(date)}</p>` : ``;
+        const formattedName = `<p class=\"col-span-4 row-span-1 font-semibold font-title text-lg\">${name}</p>`
+
+        new mapboxgl.Popup({ closeButton: false })
           .setLngLat([anchoredLongitude, featureLatitude])
-          .setText(message)
+          .setHTML(`<div class=\"grid grid-cols-4 grid-rows-2 gap-1\">${formattedName}${formattedDate}<a href=\"/catch/${catch_id}\" class=\"text-blue-600 justify-self-end underline hover:text-blue-800 col-span-4 font-medium\"> View Catch ></a></div>`)
           .addTo(map);
       });
       setMapReady(true);
