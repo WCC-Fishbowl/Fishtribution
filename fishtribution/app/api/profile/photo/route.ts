@@ -5,7 +5,7 @@ import sharp from 'sharp';
 import { authServer } from '@/lib/auth/guard';
 import { getUserProfile, saveProfileImage } from '@/lib/db';
 
-const files = new Files({ adapter: neon({ bucket: 'private-user-catch-photos' }) });
+const files = new Files({ adapter: neon({ bucket: 'public-profile-images' }) });
 const headers = { 'Cache-Control': 'private, no-store' };
 const maxFileSize = 4 * 1024 * 1024;
 
