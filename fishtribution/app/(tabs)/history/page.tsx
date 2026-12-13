@@ -8,7 +8,7 @@ export default async function HistoryPage({ searchParams }: PageProps<'/history'
   if (!session) return null;
   const { page } = await searchParams;
   const index = typeof page === 'string' && /^\d{1,4}$/.test(page) ? Number(page) : 0;
-  const catches = await getCatchesWithRelations(session, null, { ...defaultCatchWithRelationsSearch, offset: index * 20 }, true);
+  const catches = await getCatchesWithRelations(session, null, { ...defaultCatchWithRelationsSearch, offset: index * 20 });
   return (
     <section className="mx-auto max-w-lg space-y-4 p-6">
       <Link href="/profile" className="text-text-link">Back to profile</Link>
