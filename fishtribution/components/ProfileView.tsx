@@ -1,13 +1,14 @@
 'use client'
 
-import { useRef, useState } from 'react'
 import Link from 'next/link'
 import {
     Bars3Icon,
-    Cog8ToothIcon,
     MapPinIcon,
     PencilSquareIcon,
+    ArrowRightStartOnRectangleIcon
 } from '@heroicons/react/24/outline'
+import ConfirmPopover from '@/components/ConfirmPopover'
+
 
 export type Profile = {
     username: string
@@ -20,13 +21,8 @@ export type Profile = {
 }
 
 export default function ProfileView({ profile }: { profile: Profile }) {
-    const fileInput = useRef<HTMLInputElement>(null)
-    const [avatar, setAvatar] = useState(profile.avatar_url ?? '/betta.jpg')
-
-    const onPickImage = (e: React.ChangeEvent<HTMLInputElement>) => {
-        const file = e.target.files?.[0]
-        if (!file) return
-        setAvatar(URL.createObjectURL(file)) // preview only; not saved yet
+    const logout = async () => {
+        window.location.replace('/auth/sign-out')
     }
 
     const cards = [
@@ -34,7 +30,7 @@ export default function ProfileView({ profile }: { profile: Profile }) {
             id: 1, 
             image: profile.mostRecentCatch_key ? `api/files/catch_photos/${profile.mostRecentCatch_key}` : '/betta.jpg', 
             label: 'Catch History', 
-            href: '/catch-history' 
+            href: '/history'
         },
     ]
 
@@ -46,30 +42,23 @@ export default function ProfileView({ profile }: { profile: Profile }) {
                     <Bars3Icon className="h-6 w-6 text-sky-950" />
                 </button>
                 <h1 className="font-title text-2xl font-bold text-black">My Profile</h1>
-                <Link href="/settings" aria-label="Settings" className="p-2.5">
-                    <Cog8ToothIcon className="h-6 w-6 text-sky-950" />
-                </Link>
+                <ConfirmPopover title = "Are you sure you want to log out?" confirmText='Logout' cancelText='Nevermind' description='' onConfirm={logout}>
+                        <ArrowRightStartOnRectangleIcon className="h-6 w-6 text-red-500 hover:text-red-200" />
+                </ConfirmPopover>
             </header>
 
             <div className="my-2 border-b border-zinc-200" />
 
             {/* Profile info */}
             <section className="flex items-center gap-4 p-2.5">
-                <button
-                    onClick={() => fileInput.current?.click()}
+                <Link
+                    href="/profile/edit#profile-photo"
                     aria-label="Change profile photo"
                     className="h-16 w-16 shrink-0 rounded-full border border-rose-300 p-0.5"
                 >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={avatar} alt="" className="h-full w-full rounded-full object-cover" />
-                </button>
-                <input
-                    ref={fileInput}
-                    type="file"
-                    accept="image/*"
-                    onChange={onPickImage}
-                    className="hidden"
-                />
+                    <img src={profile.avatar_url ?? '/betta.jpg'} alt="" className="h-full w-full rounded-full object-cover" />
+                </Link>
 
                 <div className="flex min-w-0 flex-col">
                     <p className="truncate font-title text-xl font-medium text-black">{profile.display_name ?? profile.username}</p>
@@ -86,11 +75,15 @@ export default function ProfileView({ profile }: { profile: Profile }) {
                         </p>
                     </div>
                 </div>
+
+                <div className="flex items-center basis-3/12 flex-col">
+
+                </div>
             </section>
             
             {/* TODO style this */}
             <section className="flex">
-                {profile.description ?? "Lorem ipsum dolor set amet..."}
+                {profile.description ?? ""}
             </section>
 
             {/* Cards */}
