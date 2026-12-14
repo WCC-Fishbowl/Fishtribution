@@ -74,7 +74,7 @@ export default function CatchPhotoScroller({
                 )) : <div className="relative w-40 shrink-0">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
-                        src={'upload_placeholder.png'}
+                        src={'/upload_placeholder.png'}
                         alt={'Placeholder Image'}
                         className="h-40 w-full rounded-lg object-cover"
                     />
@@ -90,7 +90,7 @@ export default function CatchPhotoScroller({
                 )) : <div className="relative w-40 shrink-0">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
-                        src={'upload_placeholder.png'}
+                        src={'/upload_placeholder.png'}
                         alt={'Placeholder Image'}
                         className="h-40 w-full rounded-lg object-cover"
                     />
