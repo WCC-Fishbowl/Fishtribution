@@ -13,10 +13,12 @@ export async function searchCatches(
     params: CatchWithRelationsSearch,
 ) {
     const session = await authServer(false);
-    if (feed === "User" && session)
-        params = { ...params, user_searches: [session.user.id] };
-    const catches = await getCatchesWithRelations(session, feed === "Local" ? user_loc : null, params);
-    
+    const catches = await getCatchesWithRelations(
+        session,
+        feed === "Local" ? user_loc : null,
+        feed === "User",
+        params,
+    );
     return catches === null ? null : Promise.all(
         catches.filter((catchRecord) => !catchRecord.catchRecord.deleted_at)
         .map(async (catchRecord) => ({

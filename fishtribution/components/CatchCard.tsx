@@ -29,12 +29,6 @@ export function CatchTile({
         ${className}
     `.trim().replace(/\s+/g, ' ');
 
-    console.log({
-        taxon: catchRecord.fishTaxon.scientific_name,
-        taxonImageKey: catchRecord.taxonImageKey,
-        imageKeys: catchRecord.imageKeys,
-    });
-
     return (
         <div className="relative w-full">
             <button

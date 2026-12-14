@@ -120,11 +120,51 @@ export async function getUserSettings(session: Session) {
   return data;
 }
 
-export async function getUserProfile(session: Session) {
+export async function saveUserSettings(
+  session: Session,
+  settings: {
+    profile_visibility: string
+    notifications_enabled: boolean
+    preferred_length_unit: string
+    preferred_weight_unit: string
+  },
+) {
   const uid = session.user.id;
-  const data = await sql`SELECT display_name, username, email, description, role, created_at FROM users WHERE user_id = ${uid}`;
+  const data = await sql`
+    UPDATE user_settings
+    SET profile_visibility = ${settings.profile_visibility},
+        notifications_enabled = ${settings.notifications_enabled},
+        preferred_length_unit = ${settings.preferred_length_unit},
+        preferred_weight_unit = ${settings.preferred_weight_unit}
+    WHERE user_id = ${uid};
+  `
 
   return data;
+}
+
+export async function getUserProfile(session: Session) {
+  const uid = session.user.id;
+  const data = await sql`SELECT display_name, username, email, description, role, created_at,
+      to_jsonb(users)->>'profile_location' AS profile_location,
+      to_jsonb(users)->>'profile_image_key' AS profile_image_key,
+      to_jsonb(users) ? 'profile_location' AS location_supported,
+      to_jsonb(users) ? 'profile_image_key' AS photo_supported
+    FROM users WHERE user_id = ${uid}`;
+
+  return data;
+}
+
+export async function saveUserProfile(session: Session, description: string, location: string | null) {
+  if (location === null) {
+    await sql`UPDATE users SET description = ${description}, updated_at = NOW() WHERE user_id = ${session.user.id}`;
+    return;
+  }
+  await sql`UPDATE users SET description = ${description}, profile_location = NULLIF(${location}, ''), updated_at = NOW()
+    WHERE user_id = ${session.user.id}`;
+}
+
+export async function saveProfileImage(session: Session, key: string) {
+  await sql`UPDATE users SET profile_image_key = ${key}, updated_at = NOW() WHERE user_id = ${session.user.id}`;
 }
 
 export async function getOtherUserProfile(userId: string) {
@@ -149,8 +189,11 @@ export async function getMostRecentCatchForUser(session: Session) {
 export async function getCatchesWithRelations(
   session: Session | null,
   user_loc: Point | null,
+  user_feed: boolean,
   params: CatchWithRelationsSearch,
 ): Promise<CatchWithRelations[]> {
+  if (user_feed && !session) return [];
+  const ownerId = user_feed ? session!.user.id : null;
   const catches = await sql`
     SELECT catches.*
     FROM catches
@@ -169,27 +212,7 @@ export async function getCatchesWithRelations(
             OR users.display_name ILIKE '%' || term || '%'
         )
       ) AND (
-        ${params.taxon_searches}::text[] IS NULL
-        OR EXISTS (
-          SELECT 1
-          FROM unnest(${params.taxon_searches}::text[]) AS term
-          WHERE
-            fish_taxa.common_name ILIKE '%' || term || '%'
-            OR fish_taxa.scientific_name ILIKE '%' || term || '%'
-        )
-      ) AND (
-        ${params.user_searches}::text[] IS NULL
-        OR EXISTS (
-          SELECT 1
-          FROM unnest(${params.user_searches}::text[]) AS term
-          WHERE
-            users.username ILIKE '%' || term || '%'
-            OR users.display_name ILIKE '%' || term || '%'
-        )
-        ${session ? sql`OR users.user_id = ${session.user.id}` : sql``}
-      ) AND (
-        ${params.bait_lure_select}::text IS NULL
-        OR catches.bait_or_lure = ${params.bait_lure_select}
+        ${ownerId}::text IS NULL OR catches.user_id = ${ownerId}
       ) AND (
         ${user_loc == null
           ? sql`TRUE`
@@ -207,23 +230,32 @@ export async function getCatchesWithRelations(
           )`
         }
       ) AND (
-        ${params.date_select}::date IS NULL
-        OR catches.caught_at < ${params.date_select}
+        ${params.bait_lure_select}::text IS NULL
+        OR ${params.bait_lure_select} = 'exclude'
+        OR (
+          ${params.bait_lure_select} = 'unknown'
+          AND catches.bait_or_lure IS NULL
+        )
+        OR catches.bait_or_lure = ${params.bait_lure_select}
+      ) AND (
+        catches.caught_at::date >= COALESCE(${params.date_start_select}::date, '-infinity'::date)
+        AND catches.caught_at::date <= COALESCE(${params.date_end_select}::date, 'infinity'::date)
       ) AND (
         (
-          ${params.time_start_select}::time IS NULL
-          OR ${params.time_end_select}::time IS NULL
-        ) OR (
-          ${params.time_start_select} <= ${params.time_end_select}
-          AND catches.caught_at >= ${params.time_start_select}
-          AND catches.caught_at <= ${params.time_end_select}
-        ) OR (
-          ${params.time_start_select} > ${params.time_end_select}
-          AND (
-            catches.caught_at >= ${params.time_start_select}
-            OR catches.caught_at <= ${params.time_end_select}
+          catches.caught_at::time >= COALESCE(${params.time_start_select}::time, '00:00'::time)
+          AND catches.caught_at::time <= COALESCE(${params.time_end_select}::time, '23:59'::time)
+        )
+        AND (
+          COALESCE(${params.time_start_select}::time, '00:00'::time)
+          <= COALESCE(${params.time_end_select}::time, '23:59'::time)
+          OR (
+            catches.caught_at::time >= COALESCE(${params.time_start_select}::time, '00:00'::time)
+            OR catches.caught_at::time <= COALESCE(${params.time_end_select}::time, '23:59'::time)
           )
         )
+      ) AND (
+        ${params.show_deleted} IS TRUE
+        OR catches.deleted_at IS NULL
       )
     ORDER BY catches.caught_at DESC, catches.catch_id
     LIMIT 20

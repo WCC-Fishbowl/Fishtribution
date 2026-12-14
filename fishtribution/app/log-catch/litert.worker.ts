@@ -69,7 +69,7 @@ self.onmessage = async (e: MessageEvent<InMsg>) => {
       }
 
       // Only send result if we found a valid class ID and it's above 0.1 threshold
-      if (topClassId >= 0 && topClassId < 22 && maxProb > 0.1) {
+      if (topClassId >= 0 && topClassId < 22 && maxProb > 0.05) {
         for (const t of results.slice(1)) t.delete();
 
         self.postMessage(

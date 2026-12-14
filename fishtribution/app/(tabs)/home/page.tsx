@@ -6,7 +6,7 @@ import { authServer } from '@/lib/auth/guard';
 export default async function HomePage() {
   const session = await authServer(false);
   if (session) {
-    const catches = await getCatchesWithRelations(session, null, defaultCatchWithRelationsSearch);
+    const catches = await getCatchesWithRelations(session, null, false, defaultCatchWithRelationsSearch);
     const catchesWithTaxonKeys = await Promise.all(
       catches.filter((catchRecord) => !catchRecord.catchRecord.deleted_at)
       .map(async (catchRecord) => {
