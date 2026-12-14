@@ -1,10 +1,8 @@
 'use client'
 
-import { useRef, useState } from 'react'
 import Link from 'next/link'
 import {
     Bars3Icon,
-    Cog8ToothIcon,
     MapPinIcon,
     PencilSquareIcon,
     ArrowRightStartOnRectangleIcon
@@ -23,15 +21,6 @@ export type Profile = {
 }
 
 export default function ProfileView({ profile }: { profile: Profile }) {
-    const fileInput = useRef<HTMLInputElement>(null)
-    const [avatar, setAvatar] = useState(profile.avatar_url ?? '/betta.jpg')
-
-    const onPickImage = (e: React.ChangeEvent<HTMLInputElement>) => {
-        const file = e.target.files?.[0]
-        if (!file) return
-        setAvatar(URL.createObjectURL(file)) // preview only; not saved yet
-    }
-
     const logout = async () => {
         window.location.replace('/auth/sign-out')
     }
@@ -41,7 +30,7 @@ export default function ProfileView({ profile }: { profile: Profile }) {
             id: 1, 
             image: profile.mostRecentCatch_key ? `api/files/catch_photos/${profile.mostRecentCatch_key}` : '/betta.jpg', 
             label: 'Catch History', 
-            href: '/catch-history' 
+            href: '/history'
         },
     ]
 
@@ -62,21 +51,14 @@ export default function ProfileView({ profile }: { profile: Profile }) {
 
             {/* Profile info */}
             <section className="flex items-center gap-4 p-2.5">
-                <button
-                    onClick={() => fileInput.current?.click()}
+                <Link
+                    href="/profile/edit#profile-photo"
                     aria-label="Change profile photo"
                     className="h-16 w-16 shrink-0 rounded-full border border-rose-300 p-0.5"
                 >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={avatar} alt="" className="h-full w-full rounded-full object-cover" />
-                </button>
-                <input
-                    ref={fileInput}
-                    type="file"
-                    accept="image/*"
-                    onChange={onPickImage}
-                    className="hidden"
-                />
+                    <img src={profile.avatar_url ?? '/betta.jpg'} alt="" className="h-full w-full rounded-full object-cover" />
+                </Link>
 
                 <div className="flex min-w-0 flex-col">
                     <p className="truncate font-title text-xl font-medium text-black">{profile.display_name ?? profile.username}</p>
@@ -101,7 +83,7 @@ export default function ProfileView({ profile }: { profile: Profile }) {
             
             {/* TODO style this */}
             <section className="flex">
-                {profile.description ?? "Lorem ipsum dolor set amet..."}
+                {profile.description ?? ""}
             </section>
 
             {/* Cards */}

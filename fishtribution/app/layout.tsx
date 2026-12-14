@@ -3,6 +3,8 @@ import type { Metadata, Viewport } from "next";
 import { IBM_Plex_Mono, Inter, Merriweather } from "next/font/google";
 import localFont from "next/font/local";
 
+import { ThemeProvider } from "next-themes"
+
 import { Providers } from '@/app/providers';
 
 export const viewport: Viewport = {
@@ -42,9 +44,15 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" className={`${inter.variable} ${merriweather.variable} ${plexMono.variable} ${clashDisplay.variable}`} suppressHydrationWarning>
       <body className="min-h-dvh overflow-y-auto">
+        <ThemeProvider
+          defaultTheme="system"
+          enableSystem
+          disableTransitionOnChange
+        >
         <Providers >
           {children}
         </Providers>
+        </ThemeProvider>
       </body>
     </html>
   )

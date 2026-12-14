@@ -4,23 +4,29 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { CatchTile } from '@/components/CatchCard';
 import { useRouter } from 'next/navigation';
 import { ArrowLeftIcon, MagnifyingGlassIcon, PlusIcon } from '@heroicons/react/24/outline';
-import { CatchWithRelations, defaultCatchWithRelationsSearch } from '@/types/CatchWithRelations';
-import { searchCatches } from '@/actions/catch';
+import { CatchWithRelations, CatchWithRelationsSearch, defaultCatchWithRelationsSearch } from '@/types/CatchWithRelations';
+import { removeCatch, searchCatches } from '@/actions/catch';
 import { useLocationStore } from '@/stores/LocationStore';
 import FilterPopover from '@/components/FilterPopover';
 import { Point } from 'geojson';
 import Button from '@/components/Button';
+import DeletePopover from '@/components/DeletePopover';
 
 export type FeedType = "User" | "Local" | "Global";
 
 export function useSearchCatches() {
   const [filters, setFilters] =
-    useState(defaultCatchWithRelationsSearch);
+    useState<CatchWithRelationsSearch>(defaultCatchWithRelationsSearch);
 
   const search = useCallback(
-    async (feed: FeedType, user_loc: Point | null, isAuthenticated: boolean) => {
+    async (
+      feed: FeedType,
+      user_loc: Point | null,
+      isAuthenticated: boolean,
+      override?: CatchWithRelationsSearch
+    ) => {
       if ((feed === "User" && !isAuthenticated) || (feed === "Local" && !user_loc)) return null;
-      return searchCatches(feed, user_loc, filters);
+      return searchCatches(feed, user_loc, override ?? filters);
     },
     [filters]
   );
@@ -42,61 +48,68 @@ export default function HomeClient({ catchesParam }: HomeClientProps) {
   const [hasMore, setHasMore] = useState(true);
   const [userLoc, setUserLoc] = useState<Point | null>(null);
   const { filters, setFilters, search } = useSearchCatches();
+  const [showDelete, setShowDelete] = useState(false);
+  const [deleteId, setDeleteId] = useState<string | null>(null);
+  const deleteRef = useRef<HTMLDivElement>(null);
   const router = useRouter();
   const bottom = useRef<HTMLDivElement>(null);
+  const requestId = useRef(0);
+  const pending = useRef(false);
+  const offset = useRef(0);
+  const applied = useRef<CatchWithRelationsSearch>(defaultCatchWithRelationsSearch);
+
+  const load = useCallback(
+    async (feed: FeedType, f: CatchWithRelationsSearch, append: boolean) => {
+      if (append && pending.current) return;
+      const id = ++requestId.current;
+      pending.current = true;
+      const nextOffset = append ? offset.current + 20 : 0;
+      if (!append) setIsLoading(true);
+      try {
+        const results = await search(feed, userLoc, !!catchesParam, { ...f, offset: nextOffset });
+        if (id !== requestId.current) return;
+        offset.current = nextOffset;
+        setHasMore(results !== null && results.length === 20);
+        setCatches((prev) =>
+          append ? (results ? [...(prev ?? []), ...results] : prev) : results
+        );
+      } finally {
+        if (id === requestId.current) {
+          pending.current = false;
+          setIsLoading(false);
+        }
+      }
+    },
+    [search, userLoc, catchesParam]
+  );
 
   useEffect(() => {
     window.scrollTo(0, 0);
   }, []);
 
-useEffect(() => {
-  (async () => {
-    setIsLoading(true);
-    try {
-      const location = await useLocationStore.getState().getLocation();
-      setUserLoc(location);
-    } catch {
-      setUserLoc(null);
-    } finally {
-      setIsLoading(false);
-    }
-  })();
-}, []);
-
-  const hasLoadedInitial = catches !== null;
-
   useEffect(() => {
-    if (filters.offset === 0 || !hasLoadedInitial) return;
-
-    async function fetchMore() {
-      const newCatches = await search(selectedFeed, userLoc, !!catchesParam);
-      setHasMore(newCatches !== null && newCatches.length === 20);
-      setCatches((prev) =>
-        newCatches === null ? prev :
-        prev === null ? newCatches :
-        [...prev, ...newCatches]
-      );
-    }
-
-    fetchMore();
-  }, [hasLoadedInitial, catchesParam, search, selectedFeed, userLoc, filters.offset]);
+    (async () => {
+      setIsLoading(true);
+      try {
+        const location = await useLocationStore.getState().getLocation();
+        setUserLoc(location);
+      } catch {
+        setUserLoc(null);
+      } finally {
+        setIsLoading(false);
+      }
+    })();
+  }, []);
 
   useEffect(() => {
     const observer = new IntersectionObserver((entries) => {
       if (entries[0].isIntersecting && hasMore && !isLoading && catches !== null && catches.length > 0) {
-        setFilters((prev) => ({
-          ...prev,
-          offset: prev.offset + 20,
-        }));
+        load(selectedFeed, applied.current, true);
       }
     });
-
-    if (bottom.current) {
-      observer.observe(bottom.current);
-    }
-
+    if (bottom.current) observer.observe(bottom.current);
     return () => observer.disconnect();
-  }, [hasMore, isLoading, catches, setFilters]);
+  }, [hasMore, isLoading, catches, selectedFeed, load]);
 
   return (
     <div className="flex flex-col p-6 pb-24 font-sans">
@@ -136,14 +149,9 @@ useEffect(() => {
               onClose={() => setFilterMenuOpen(false)}
               filters={filters}
               setFilters={setFilters}
-              submit={async () => {
-                setIsLoading(true);
-                try {
-                  const results = await search(selectedFeed, userLoc, !!catchesParam);
-                  setCatches(results);
-                } finally {
-                  setIsLoading(false);
-                }
+              submit={async (f?: CatchWithRelationsSearch) => {
+                applied.current = f ?? filters;
+                await load(selectedFeed, applied.current, false);
               }}
             />
           </span>
@@ -156,16 +164,9 @@ useEffect(() => {
         {feeds.map((feed) => (
           <button
             key={feed}
-            onClick={async () => {
-              setIsLoading(true);
-              try {
-                setSelectedFeed(feed);
-                setFilters(prev => ({ ...prev, offset: 0 }));
-                const results = await search(feed, userLoc, !!catchesParam);
-                setCatches(results);
-              } finally {
-                setIsLoading(false);
-              }
+            onClick={() => {
+              setSelectedFeed(feed);
+              load(feed, applied.current, false);
             }}
             className={`flex-1 rounded-xl px-3 py-2 text-xs font-bold ${
               selectedFeed === feed ? 'bg-white text-neutral-800' : 'text-zinc-500'
@@ -200,6 +201,10 @@ useEffect(() => {
                 catchRecord={catchRecord}
                 showUser={selectedFeed !== 'User'}
                 imagePosition="top"
+                onDelete={() => {
+                  setDeleteId(catchRecord.catchRecord.catch_id);
+                  setShowDelete(true);
+                }}
                 onClick={() => router.push(`/catch/${catchRecord.catchRecord.catch_id}`)}
               />
             ))}
@@ -207,7 +212,25 @@ useEffect(() => {
         )}
       </div>
       <div ref={bottom} />
+      {showDelete && (
+        <DeletePopover
+          isOpen={showDelete}
+          onClose={() => setShowDelete(false)}
+          onDelete={async () => {
+            if (deleteId)
+              await removeCatch(deleteId);
+            setIsLoading(true);
+            try {
+              setSelectedFeed("User");
+              setFilters(prev => ({ ...prev, offset: 0 }));
+              const results = await search("User", userLoc, !!catchesParam);
+              setCatches(results);
+            } finally {
+              setIsLoading(false);
+            }
+          }}
+        />
+      )}
     </div>
   )
 }
-

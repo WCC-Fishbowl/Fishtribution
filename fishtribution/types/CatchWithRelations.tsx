@@ -11,24 +11,24 @@ export type CatchWithRelations = {
 
 export type CatchWithRelationsSearch = {
     searches: string[] | null;
-    taxon_searches: string[] | null;
-    user_searches: string[] | null;
     bait_lure_select: string | null;
     use_location: boolean;
-    date_select: string | null;
+    date_start_select: string | null;
+    date_end_select: string | null;
     time_start_select: string | null;
     time_end_select: string | null;
+    show_deleted: boolean;
     offset: number;
 }
 
 export const defaultCatchWithRelationsSearch: CatchWithRelationsSearch = {
     searches: null,
-    taxon_searches: null,
-    user_searches: null,
     bait_lure_select: null,
     use_location: false,
-    date_select: null,
+    date_start_select: null,
+    date_end_select: null,
     time_start_select: null,
     time_end_select: null,
+    show_deleted: false,
     offset: 0,
 }

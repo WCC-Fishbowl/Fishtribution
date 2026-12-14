@@ -6,10 +6,13 @@ import { authServer } from '@/lib/auth/guard';
 export default async function HomePage() {
   const session = await authServer(false);
   if (session) {
-    const catches = await getCatchesWithRelations(session, null, defaultCatchWithRelationsSearch);
+    const catches = await getCatchesWithRelations(session, null, false, defaultCatchWithRelationsSearch);
     const catchesWithTaxonKeys = await Promise.all(
-      catches.map(async (catchRecord) => {
-        const taxonImageKey = (await getImageKeyForTaxon(catchRecord.fishTaxon.taxon_id))?.[0]?.s3_key ?? null;
+      catches.filter((catchRecord) => !catchRecord.catchRecord.deleted_at)
+      .map(async (catchRecord) => {
+        const taxonImageKey =
+          (await getImageKeyForTaxon(catchRecord.fishTaxon.taxon_id))?.[0]?.s3_key ?? null;
+
         return { ...catchRecord, taxonImageKey };
       })
     );
