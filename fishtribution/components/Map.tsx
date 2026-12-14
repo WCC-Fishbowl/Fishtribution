@@ -41,6 +41,9 @@ export default function FishCatchMap({
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<mapboxgl.Map | null>(null);
   const speciesRef = useRef<Map<string, string>>(new Map());
+  const ZOOM_STEP = 3; // re-rank when zoom changes by this many levels
+  const zoomBucketRef = useRef<number | null>(null);
+  const colorsDirtyRef = useRef(true);
   const [mapReady, setMapReady] = useState(false);
   const [heatmap, setHeatmap] = useState(false);
   const [species, setSpecies] = useState<Species[]>([]);
@@ -56,6 +59,7 @@ export default function FishCatchMap({
   const [loadingSpecies, setLoadingSpecies] = useState(true);
   const [searching, setSearching] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
+
 
   const token = accessToken || process.env.NEXT_PUBLIC_MAPBOX_TOKEN;
   const longitude = initialCenter[0];
@@ -132,6 +136,11 @@ export default function FishCatchMap({
       });
       
       map.on("idle", () => {
+        const bucket = Math.round(map.getZoom() / ZOOM_STEP);
+        if (bucket === zoomBucketRef.current && !colorsDirtyRef.current) return;
+        zoomBucketRef.current = bucket;
+        colorsDirtyRef.current = false;
+
         const counts = new Map<string, number>();
         for (const f of map.queryRenderedFeatures({ layers: ["fish"] })) {
           const id = String(f.properties?.taxon_id ?? "");
@@ -193,6 +202,8 @@ export default function FishCatchMap({
     map.setLayoutProperty("fish", "visibility", heatmap ? "none" : "visible");
     map.setLayoutProperty("fish-heatmap", "visibility", heatmap ? "visible" : "none");
   }, [heatmap, mapReady, rankedIds]);
+  
+  useEffect(() => { colorsDirtyRef.current = true; }, [appliedFilters]);
 
   function applyFilters() {
     if (dateStart && dateEnd && dateStart > dateEnd) {
