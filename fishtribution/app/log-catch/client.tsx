@@ -413,7 +413,7 @@ export default function LogCatchClient({ user_id, preferredUnits }: LogCatchClie
                             className="mb-2"
                             unit={preferredUnits.len}
                             step="tenths"
-                            value={length ? length : undefined}
+                            value={length ? length : ''}
                             onChange={(e) => setLength(e.target.value ? parseFloat(e.target.value) : null)}
                         />
                     </div>
@@ -436,7 +436,7 @@ export default function LogCatchClient({ user_id, preferredUnits }: LogCatchClie
                             className="mb-2"
                             unit={preferredUnits.weight}
                             step="hundredths"
-                            value={weight ? weight : undefined}
+                            value={weight ? weight : ''}
                             onChange={(e) => setWeight(e.target.value ? parseFloat(e.target.value) : null)}
                         />
                     </div>
