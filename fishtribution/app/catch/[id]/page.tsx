@@ -18,14 +18,12 @@ export default async function CatchPage({
     if (session) {
         const res = await getUserSettings(session);
         const row = res[0];
-        console.warn(row);
+
         unitPreferences = {
             len: Units.isLengthUnit(row?.['preferred_length_unit']) ? row['preferred_length_unit'] : 'cm',
             weight: Units.isWeightUnit(row?.['preferred_weight_unit']) ? row['preferred_weight_unit'] : 'kg',
         }
     }
-
-    console.log(unitPreferences);
 
     return <CatchClient catchData={ catchData ? { ...catchData, taxonImageKey } : null } preferredUnits={unitPreferences} />;
 }
