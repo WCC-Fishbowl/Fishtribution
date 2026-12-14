@@ -21,6 +21,18 @@ const TILE_BASE = "/api/fishTiles/{z}/{x}/{y}";
 const tileUrl = (filters = "") =>
   `${window.location.origin}${TILE_BASE}${filters ? `?${filters}` : ""}`;
 
+const RANK_COLORS = ["#0072B2", "#E69F00", "#009E73", "#CC79A7", "#D55E00", "#56B4E9", "#111111"];
+const OTHER_COLOR = "#94a3b8";
+const TOP_N = 7;
+
+function rankedPaint(ids: string[]): mapboxgl.Expression | string {
+  const top = ids.slice(0, TOP_N);
+  if (!top.length) return OTHER_COLOR;
+  return ["match", ["get", "taxon_id"],
+    ...top.flatMap((id, i) => [id, RANK_COLORS[i]]),
+    OTHER_COLOR];
+}
+
 export default function FishCatchMap({
   initialCenter = DEFAULT_CENTER,
   initialZoom = 12,
@@ -29,7 +41,11 @@ export default function FishCatchMap({
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<mapboxgl.Map | null>(null);
   const speciesRef = useRef<Map<string, string>>(new Map());
+  const ZOOM_STEP = 3; // re-rank when zoom changes by this many levels
+  const zoomBucketRef = useRef<number | null>(null);
+  const colorsDirtyRef = useRef(true);
   const [mapReady, setMapReady] = useState(false);
+  const [heatmap, setHeatmap] = useState(false);
   const [species, setSpecies] = useState<Species[]>([]);
   const [selectedTaxon, setSelectedTaxon] = useState("");
   const [dateStart, setDateStart] = useState("");
@@ -39,9 +55,11 @@ export default function FishCatchMap({
   const [appliedFilters, setAppliedFilters] = useState("");
   const [placeSearch, setPlaceSearch] = useState("");
   const [status, setStatus] = useState("");
+  const [rankedIds, setRankedIds] = useState<string[]>([]);
   const [loadingSpecies, setLoadingSpecies] = useState(true);
   const [searching, setSearching] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
+
 
   const token = accessToken || process.env.NEXT_PUBLIC_MAPBOX_TOKEN;
   const longitude = initialCenter[0];
@@ -103,6 +121,39 @@ export default function FishCatchMap({
           "circle-stroke-width": 1,
         },
       });
+      map.addLayer({
+        id: "fish-heatmap",
+        type: "heatmap",
+        source: "fish",
+        "source-layer": "fish",
+        layout: { visibility: "none" },
+        paint: {
+          "heatmap-radius": ["interpolate", ["linear"], ["zoom"], 7, 10, 15, 26],
+          "heatmap-opacity": 0.8,
+          "heatmap-color": ["interpolate", ["linear"], ["heatmap-density"],
+            0,    "rgba(0,0,0,0)",
+            0.05, "rgba(26,152,80,0.25)",
+            0.25,  "rgba(166,217,106,0.5)",
+            0.5, "rgba(255,255,191,0.75)",
+            0.8,  "rgba(253,174,97,0.875)",
+            1,    "rgba(215,48,39,1)",
+          ] satisfies mapboxgl.ExpressionSpecification,
+        },
+      });
+      
+      map.on("idle", () => {
+        const bucket = Math.round(map.getZoom() / ZOOM_STEP);
+        if (bucket === zoomBucketRef.current && !colorsDirtyRef.current) return;
+        zoomBucketRef.current = bucket;
+        colorsDirtyRef.current = false;
+
+        const counts = new Map<string, number>();
+        for (const f of map.queryRenderedFeatures({ layers: ["fish"] })) {
+          const id = String(f.properties?.taxon_id ?? "");
+          if (id) counts.set(id, (counts.get(id) ?? 0) + 1);
+        }
+        setRankedIds([...counts.entries()].sort((a, b) => b[1] - a[1]).map(([id]) => id));
+      });
 
       map.on("mouseenter", "fish", () => { map.getCanvas().style.cursor = "pointer"; });
       map.on("mouseleave", "fish", () => { map.getCanvas().style.cursor = ""; });
@@ -148,6 +199,17 @@ export default function FishCatchMap({
     if (!source) return;
     source.setTiles([tileUrl(appliedFilters)]);
   }, [appliedFilters, mapReady]);
+  
+  useEffect(() => {
+    if (!mapReady) return;
+    const map = mapRef.current;
+    if (!map?.getLayer("fish-heatmap")) return;
+    map.setPaintProperty("fish", "circle-color", rankedPaint(rankedIds));
+    map.setLayoutProperty("fish", "visibility", heatmap ? "none" : "visible");
+    map.setLayoutProperty("fish-heatmap", "visibility", heatmap ? "visible" : "none");
+  }, [heatmap, mapReady, rankedIds]);
+  
+  useEffect(() => { colorsDirtyRef.current = true; }, [appliedFilters]);
 
   function applyFilters() {
     if (dateStart && dateEnd && dateStart > dateEnd) {
@@ -215,6 +277,12 @@ export default function FishCatchMap({
       setSearching(false);
     }
   }
+  
+  const speciesNames = new Map(species.map(item => [item.id, item.common_name]));
+  const topSpecies = rankedIds.slice(0, TOP_N)
+    .map((id, index) => ({ name: speciesNames.get(id), color: RANK_COLORS[index] }))
+    .filter(item => item.name);
+  const otherCount = rankedIds.length - topSpecies.length;;
 
   return (
     <div className="relative h-screen min-h-[520px] w-full" style={{ position: "relative", height: "75vh", minHeight: 500, width: "100%" }} >
@@ -226,6 +294,25 @@ export default function FishCatchMap({
             {filtersOpen ? "Hide filters" : "Show filters"}
           </button>
         </div>
+        <button type="button" aria-pressed={heatmap} onClick={() => setHeatmap(value => !value)}
+          className="mt-2 rounded-md border border-slate-300 px-2 py-1 text-xs">
+          {heatmap ? "Show markers" : "Show heatmap"}
+        </button>
+        {!heatmap && rankedIds.length > 0 && <details className="mt-2 text-xs">
+          <summary className="cursor-pointer">Legend</summary>
+          <ul className="mt-1 grid max-h-24 grid-cols-2 gap-1 overflow-y-auto">
+            {topSpecies.map(item => <li key={item.name} className="flex items-center gap-1">
+              <span aria-hidden="true" className="size-2 shrink-0 rounded-full"
+                style={{ backgroundColor: item.color }} />
+              {item.name}
+            </li>)}
+            {otherCount > 0 && <li className="flex items-center gap-1">
+              <span aria-hidden="true" className="size-2 shrink-0 rounded-full"
+                style={{ backgroundColor: OTHER_COLOR }} />
+              Other ({otherCount})
+            </li>}
+          </ul>
+        </details>}
         {filtersOpen && <div id="fish-map-filter-panel" className="mt-3">
         <form className="mb-4 flex gap-2" onSubmit={searchLocation}>
           <label className="sr-only" htmlFor="fish-map-place">Search a place</label>
