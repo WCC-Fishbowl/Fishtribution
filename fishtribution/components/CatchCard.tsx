@@ -86,12 +86,6 @@ export function CatchTile({
         ${className}
     `.trim().replace(/\s+/g, ' ');
 
-    console.log({
-        taxon: catchRecord.fishTaxon.scientific_name,
-        taxonImageKey: catchRecord.taxonImageKey,
-        imageKeys: catchRecord.imageKeys,
-    });
-
     return (
         <button type="button" className={combinedClasses} {...props}>
             <img

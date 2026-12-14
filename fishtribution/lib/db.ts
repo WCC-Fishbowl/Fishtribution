@@ -189,8 +189,11 @@ export async function getMostRecentCatchForUser(session: Session) {
 export async function getCatchesWithRelations(
   session: Session | null,
   user_loc: Point | null,
+  user_feed: boolean,
   params: CatchWithRelationsSearch,
 ): Promise<CatchWithRelations[]> {
+  if (user_feed && !session) return [];
+  const ownerId = user_feed ? session!.user.id : null;
   const catches = await sql`
     SELECT catches.*
     FROM catches
@@ -209,27 +212,7 @@ export async function getCatchesWithRelations(
             OR users.display_name ILIKE '%' || term || '%'
         )
       ) AND (
-        ${params.taxon_searches}::text[] IS NULL
-        OR EXISTS (
-          SELECT 1
-          FROM unnest(${params.taxon_searches}::text[]) AS term
-          WHERE
-            fish_taxa.common_name ILIKE '%' || term || '%'
-            OR fish_taxa.scientific_name ILIKE '%' || term || '%'
-        )
-      ) AND (
-        ${params.user_searches}::text[] IS NULL
-        OR EXISTS (
-          SELECT 1
-          FROM unnest(${params.user_searches}::text[]) AS term
-          WHERE
-            users.username ILIKE '%' || term || '%'
-            OR users.display_name ILIKE '%' || term || '%'
-        )
-        ${session ? sql`OR users.user_id = ${session.user.id}` : sql``}
-      ) AND (
-        ${params.bait_lure_select}::text IS NULL
-        OR catches.bait_or_lure = ${params.bait_lure_select}
+        ${ownerId}::text IS NULL OR catches.user_id = ${ownerId}
       ) AND (
         ${user_loc == null
           ? sql`TRUE`
@@ -247,21 +230,27 @@ export async function getCatchesWithRelations(
           )`
         }
       ) AND (
-        ${params.date_select}::date IS NULL
-        OR catches.caught_at < ${params.date_select}
+        ${params.bait_lure_select}::text IS NULL
+        OR ${params.bait_lure_select} = 'exclude'
+        OR (
+          ${params.bait_lure_select} = 'unknown'
+          AND catches.bait_or_lure IS NULL
+        )
+        OR catches.bait_or_lure = ${params.bait_lure_select}
+      ) AND (
+        catches.caught_at::date >= COALESCE(${params.date_start_select}::date, '-infinity'::date)
+        AND catches.caught_at::date <= COALESCE(${params.date_end_select}::date, 'infinity'::date)
       ) AND (
         (
-          ${params.time_start_select}::time IS NULL
-          OR ${params.time_end_select}::time IS NULL
-        ) OR (
-          ${params.time_start_select} <= ${params.time_end_select}
-          AND catches.caught_at >= ${params.time_start_select}
-          AND catches.caught_at <= ${params.time_end_select}
-        ) OR (
-          ${params.time_start_select} > ${params.time_end_select}
-          AND (
-            catches.caught_at >= ${params.time_start_select}
-            OR catches.caught_at <= ${params.time_end_select}
+          catches.caught_at::time >= COALESCE(${params.time_start_select}::time, '00:00'::time)
+          AND catches.caught_at::time <= COALESCE(${params.time_end_select}::time, '23:59'::time)
+        )
+        AND (
+          COALESCE(${params.time_start_select}::time, '00:00'::time)
+          <= COALESCE(${params.time_end_select}::time, '23:59'::time)
+          OR (
+            catches.caught_at::time >= COALESCE(${params.time_start_select}::time, '00:00'::time)
+            OR catches.caught_at::time <= COALESCE(${params.time_end_select}::time, '23:59'::time)
           )
         )
       ) AND (
@@ -367,16 +356,6 @@ export async function getTaxonById(taxonId: string): Promise<FishTaxon | null> {
 }
 
 export async function submitCatch(session: Session, submission: Catch,) {
-  console.log('[Catch Upload] User ID:', session.user.id);
-
-  const user = await sql`
-    SELECT user_id
-    FROM users
-    WHERE email = ${"fake@email.com"}
-  `;
-
-  console.log('[Catch Upload] User with fake@email.com:', user);
-
   const data = await sql`
     INSERT INTO catches (
       catch_id,
