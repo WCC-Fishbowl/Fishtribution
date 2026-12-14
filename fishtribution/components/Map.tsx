@@ -21,6 +21,16 @@ const TILE_BASE = "/api/fishTiles/{z}/{x}/{y}";
 const tileUrl = (filters = "") =>
   `${window.location.origin}${TILE_BASE}${filters ? `?${filters}` : ""}`;
 
+const speciesColors = ["#0969a2", "#a02c61", "#066c56", "#875a00", "#623bab", "#a84316", "#344268"];
+const speciesColor = (name: string) => {
+  const hash = [...name].reduce((value, letter) => (value * 31 + letter.charCodeAt(0)) >>> 0, 0);
+  return speciesColors[hash % speciesColors.length];
+};
+const speciesKey = (item: Species) => item.scientific_name.trim().toLowerCase();
+const speciesPaint = (items: Species[]): mapboxgl.Expression | string => items.length
+  ? ["match", ["get", "taxon_id"], ...items.flatMap(item => [item.id, speciesColor(speciesKey(item))]), "#344268"]
+  : "#344268";  
+
 export default function FishCatchMap({
   initialCenter = DEFAULT_CENTER,
   initialZoom = 12,
@@ -30,6 +40,7 @@ export default function FishCatchMap({
   const mapRef = useRef<mapboxgl.Map | null>(null);
   const speciesRef = useRef<Map<string, string>>(new Map());
   const [mapReady, setMapReady] = useState(false);
+  const [heatmap, setHeatmap] = useState(false);
   const [species, setSpecies] = useState<Species[]>([]);
   const [selectedTaxon, setSelectedTaxon] = useState("");
   const [dateStart, setDateStart] = useState("");
@@ -103,6 +114,19 @@ export default function FishCatchMap({
           "circle-stroke-width": 1,
         },
       });
+      map.addLayer({
+        id: "fish-heatmap",
+        type: "heatmap",
+        source: "fish",
+        "source-layer": "fish",
+        layout: { visibility: "none" },
+        paint: {
+          "heatmap-radius": ["interpolate", ["linear"], ["zoom"], 7, 10, 15, 26],
+          "heatmap-opacity": 0.75,
+          "heatmap-color": ["interpolate", ["linear"], ["heatmap-density"],
+            0, "rgba(255,255,255,0)", 0.3, "#0f766e", 1, "#8c172b"],
+        },
+      });
 
       map.on("mouseenter", "fish", () => { map.getCanvas().style.cursor = "pointer"; });
       map.on("mouseleave", "fish", () => { map.getCanvas().style.cursor = ""; });
@@ -148,6 +172,15 @@ export default function FishCatchMap({
     if (!source) return;
     source.setTiles([tileUrl(appliedFilters)]);
   }, [appliedFilters, mapReady]);
+  
+  useEffect(() => {
+    if (!mapReady) return;
+    const map = mapRef.current;
+    if (!map?.getLayer("fish-heatmap")) return;
+    map.setPaintProperty("fish", "circle-color", speciesPaint(species));
+    map.setLayoutProperty("fish", "visibility", heatmap ? "none" : "visible");
+    map.setLayoutProperty("fish-heatmap", "visibility", heatmap ? "visible" : "none");
+  }, [species, heatmap, mapReady]);
 
   function applyFilters() {
     if (dateStart && dateEnd && dateStart > dateEnd) {
@@ -226,6 +259,20 @@ export default function FishCatchMap({
             {filtersOpen ? "Hide filters" : "Show filters"}
           </button>
         </div>
+        <button type="button" aria-pressed={heatmap} onClick={() => setHeatmap(value => !value)}
+          className="mt-2 rounded-md border border-slate-300 px-2 py-1 text-xs">
+          {heatmap ? "Show markers" : "Show heatmap"}
+        </button>
+        {!heatmap && species.length > 0 && <details className="mt-2 text-xs">
+          <summary className="cursor-pointer">Species colors</summary>
+          <ul className="mt-1 grid max-h-24 grid-cols-2 gap-1 overflow-y-auto">
+            {species.map(item => <li key={item.id} className="flex items-center gap-1">
+              <span aria-hidden="true" className="size-2 shrink-0 rounded-full"
+                style={{ backgroundColor: speciesColor(speciesKey(item)) }} />
+              {item.common_name}
+            </li>)}
+          </ul>
+        </details>}
         {filtersOpen && <div id="fish-map-filter-panel" className="mt-3">
         <form className="mb-4 flex gap-2" onSubmit={searchLocation}>
           <label className="sr-only" htmlFor="fish-map-place">Search a place</label>
