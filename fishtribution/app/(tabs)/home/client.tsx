@@ -38,9 +38,10 @@ const feeds: FeedType[] = ['Global', 'Local', 'User'];
 
 type HomeClientProps = {
     catchesParam: (CatchWithRelations & { taxonImageKey: string | null })[] | null;
+    fallbackLocation: Point
 };
 
-export default function HomeClient({ catchesParam }: HomeClientProps) {
+export default function HomeClient({ catchesParam, fallbackLocation }: HomeClientProps) {
   const [selectedFeed, setSelectedFeed] = useState<"User" | "Local" | "Global">('Global')
   const [catches, setCatches] = useState(catchesParam);
   const [isLoading, setIsLoading] = useState(false);
@@ -92,14 +93,16 @@ export default function HomeClient({ catchesParam }: HomeClientProps) {
       setIsLoading(true);
       try {
         const location = await useLocationStore.getState().getLocation();
-        setUserLoc(location);
+        setUserLoc(location ?? fallbackLocation);
       } catch {
-        setUserLoc(null);
+        setUserLoc(fallbackLocation);
       } finally {
         setIsLoading(false);
       }
+
+      console.log(userLoc)
     })();
-  }, []);
+  }, [setUserLoc, fallbackLocation, userLoc]);
 
   useEffect(() => {
     const observer = new IntersectionObserver((entries) => {
