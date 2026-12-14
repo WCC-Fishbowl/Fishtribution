@@ -19,7 +19,8 @@ export function isWeightUnit(v: unknown): v is WeightUnit {
 }
 
 export function fromMetric(value: number, unit: LengthUnit | WeightUnit): number {
-  return value * perMetric[unit];
+
+    return value * perMetric[unit];
 }
 
 export function toMetric(value: number, unit: LengthUnit | WeightUnit): number {
