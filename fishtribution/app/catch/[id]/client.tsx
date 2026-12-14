@@ -5,12 +5,14 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeftIcon } from "@heroicons/react/24/solid";
 import { CatchWithRelations } from "@/types/CatchWithRelations";
+import * as Units from "@/types/Units";
 
 interface CatchClientProps {
     catchData: CatchWithRelations & { taxonImageKey: string | null } | null;
+    preferredUnits: Units.UnitSettings
 }
 
-export default function CatchClient({ catchData }: CatchClientProps) {
+export default function CatchClient({ catchData, preferredUnits }: CatchClientProps) {
     const router = useRouter();
 
     return (
@@ -94,7 +96,7 @@ export default function CatchClient({ catchData }: CatchClientProps) {
                             Length
                         </p>
                         <p className="font-title text-md text-zinc-700">
-                            {catchData.catchRecord.length_cm ? `${catchData.catchRecord.length_cm} cm` : "N/A"}
+                            {catchData.catchRecord.length_cm ? `${Units.fromMetric(catchData.catchRecord.length_cm, preferredUnits.len).toFixed(3)} ${preferredUnits.len}` : "N/A"}
                         </p>
                     </div>
 
@@ -103,7 +105,7 @@ export default function CatchClient({ catchData }: CatchClientProps) {
                             Weight
                         </p>
                         <p className="font-title text-md text-zinc-700">
-                            {catchData.catchRecord.weight_kg ? `${catchData.catchRecord.weight_kg} kg` : "N/A"}
+                            {catchData.catchRecord.weight_kg ? `${Units.fromMetric(catchData.catchRecord.weight_kg, preferredUnits.weight).toFixed(3)} ${preferredUnits.weight}` : "N/A"}
                         </p>
                     </div>
 
