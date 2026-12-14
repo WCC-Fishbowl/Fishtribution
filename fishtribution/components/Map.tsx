@@ -21,15 +21,17 @@ const TILE_BASE = "/api/fishTiles/{z}/{x}/{y}";
 const tileUrl = (filters = "") =>
   `${window.location.origin}${TILE_BASE}${filters ? `?${filters}` : ""}`;
 
-const speciesColors = ["#0969a2", "#a02c61", "#066c56", "#875a00", "#623bab", "#a84316", "#344268"];
-const speciesColor = (name: string) => {
-  const hash = [...name].reduce((value, letter) => (value * 31 + letter.charCodeAt(0)) >>> 0, 0);
-  return speciesColors[hash % speciesColors.length];
-};
-const speciesKey = (item: Species) => item.scientific_name.trim().toLowerCase();
-const speciesPaint = (items: Species[]): mapboxgl.Expression | string => items.length
-  ? ["match", ["get", "taxon_id"], ...items.flatMap(item => [item.id, speciesColor(speciesKey(item))]), "#344268"]
-  : "#344268";  
+const RANK_COLORS = ["#0072B2", "#E69F00", "#009E73", "#CC79A7", "#D55E00", "#56B4E9", "#111111"];
+const OTHER_COLOR = "#94a3b8";
+const TOP_N = 7;
+
+function rankedPaint(ids: string[]): mapboxgl.Expression | string {
+  const top = ids.slice(0, TOP_N);
+  if (!top.length) return OTHER_COLOR;
+  return ["match", ["get", "taxon_id"],
+    ...top.flatMap((id, i) => [id, RANK_COLORS[i]]),
+    OTHER_COLOR];
+}
 
 export default function FishCatchMap({
   initialCenter = DEFAULT_CENTER,
@@ -50,6 +52,7 @@ export default function FishCatchMap({
   const [appliedFilters, setAppliedFilters] = useState("");
   const [placeSearch, setPlaceSearch] = useState("");
   const [status, setStatus] = useState("");
+  const [rankedIds, setRankedIds] = useState<string[]>([]);
   const [loadingSpecies, setLoadingSpecies] = useState(true);
   const [searching, setSearching] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -127,6 +130,15 @@ export default function FishCatchMap({
             0, "rgba(255,255,255,0)", 0.3, "#0f766e", 1, "#8c172b"],
         },
       });
+      
+      map.on("idle", () => {
+        const counts = new Map<string, number>();
+        for (const f of map.queryRenderedFeatures({ layers: ["fish"] })) {
+          const id = String(f.properties?.taxon_id ?? "");
+          if (id) counts.set(id, (counts.get(id) ?? 0) + 1);
+        }
+        setRankedIds([...counts.entries()].sort((a, b) => b[1] - a[1]).map(([id]) => id));
+      });
 
       map.on("mouseenter", "fish", () => { map.getCanvas().style.cursor = "pointer"; });
       map.on("mouseleave", "fish", () => { map.getCanvas().style.cursor = ""; });
@@ -177,10 +189,10 @@ export default function FishCatchMap({
     if (!mapReady) return;
     const map = mapRef.current;
     if (!map?.getLayer("fish-heatmap")) return;
-    map.setPaintProperty("fish", "circle-color", speciesPaint(species));
+    map.setPaintProperty("fish", "circle-color", rankedPaint(rankedIds));
     map.setLayoutProperty("fish", "visibility", heatmap ? "none" : "visible");
     map.setLayoutProperty("fish-heatmap", "visibility", heatmap ? "visible" : "none");
-  }, [species, heatmap, mapReady]);
+  }, [heatmap, mapReady, rankedIds]);
 
   function applyFilters() {
     if (dateStart && dateEnd && dateStart > dateEnd) {
@@ -248,6 +260,12 @@ export default function FishCatchMap({
       setSearching(false);
     }
   }
+  
+  const speciesNames = new Map(species.map(item => [item.id, item.common_name]));
+  const topSpecies = rankedIds.slice(0, TOP_N)
+    .map((id, index) => ({ name: speciesNames.get(id), color: RANK_COLORS[index] }))
+    .filter(item => item.name);
+  const otherCount = rankedIds.length - topSpecies.length;;
 
   return (
     <div className="relative h-screen min-h-[520px] w-full" style={{ position: "relative", height: "75vh", minHeight: 500, width: "100%" }} >
@@ -263,14 +281,19 @@ export default function FishCatchMap({
           className="mt-2 rounded-md border border-slate-300 px-2 py-1 text-xs">
           {heatmap ? "Show markers" : "Show heatmap"}
         </button>
-        {!heatmap && species.length > 0 && <details className="mt-2 text-xs">
-          <summary className="cursor-pointer">Species colors</summary>
+        {!heatmap && rankedIds.length > 0 && <details className="mt-2 text-xs">
+          <summary className="cursor-pointer">Legend</summary>
           <ul className="mt-1 grid max-h-24 grid-cols-2 gap-1 overflow-y-auto">
-            {species.map(item => <li key={item.id} className="flex items-center gap-1">
+            {topSpecies.map(item => <li key={item.name} className="flex items-center gap-1">
               <span aria-hidden="true" className="size-2 shrink-0 rounded-full"
-                style={{ backgroundColor: speciesColor(speciesKey(item)) }} />
-              {item.common_name}
+                style={{ backgroundColor: item.color }} />
+              {item.name}
             </li>)}
+            {otherCount > 0 && <li className="flex items-center gap-1">
+              <span aria-hidden="true" className="size-2 shrink-0 rounded-full"
+                style={{ backgroundColor: OTHER_COLOR }} />
+              Other ({otherCount})
+            </li>}
           </ul>
         </details>}
         {filtersOpen && <div id="fish-map-filter-panel" className="mt-3">
