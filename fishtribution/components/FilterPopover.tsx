@@ -24,7 +24,10 @@ export default function FilterPopover({
     className = '',
     ...props
 }: FilterPopoverProps) {
-    const baseClasses = 'absolute right-0 top-full w-53 z-50 mt-2 mr-2 bg-white border-1 border-slate-300 rounded-md p-2 drop-shadow-md';
+    const baseClasses = 'absolute right-0 top-full z-50 mt-2 mr-2 w-72 max-w-[calc(100vw-2.5rem)] max-h-[80vh] overflow-y-auto bg-white border-1 border-slate-300 rounded-md p-3 drop-shadow-md';
+    const labelClass = 'ml-1 font-title text-[11px] font-bold';
+    const rangeBoxClass = 'grid grid-cols-2 gap-2 rounded-md border-1 border-slate-300 p-2';
+const rangeInputClass = 'h-8 w-full min-w-0 rounded-sm border-1 border-slate-300 px-1 text-xs hover:bg-gray-100';
     const combinedClasses = `
         ${baseClasses}
         ${className}
@@ -57,21 +60,26 @@ export default function FilterPopover({
             className={combinedClasses}
             {...props}
         >
-            <div className="flex flex-col gap-2">
+            <div className="flex flex-col gap-3">
                 {/* Row 1: Title and close */}
                 <div className="relative flex items-center justify-center">
-                    <h2 className="text-lg font-title font-bold">Filters</h2>
+                    <h2 className="font-title text-lg font-bold">Filters</h2>
                     <button
+                        type="button"
+                        aria-label="Close"
                         className="absolute right-0"
                         onClick={onClose}
                     ><XMarkIcon className="size-6 text-red-600" /></button>
                 </div>
-                
+
                 {/* Row 2: Search */}
-                <div className="flex flex-col w-full">
-                    <p className="text-[8px] ml-1"><span className="text-[11px] font-bold font-title">Search Fish or User</span> (e.g. tuna,John)</p>
+                <div className="flex w-full flex-col gap-0.5">
+                    <p className="ml-1 leading-tight">
+                        <span className="font-title text-[11px] font-bold">Search Fish or User</span>{' '}
+                        <span className="text-[10px] text-slate-500">(e.g. tuna,John)</span>
+                    </p>
                     <TextInput
-                        className="w-full h-8"
+                        className="h-8 w-full"
                         placeholder="Search..."
                         value={searchInput}
                         onChange={(e) => setSearchInput(e.target.value)}
@@ -79,8 +87,8 @@ export default function FilterPopover({
                 </div>
 
                 {/* Row 3: Bait / Lure */}
-                <div className="flex flex-col w-full">
-                    <p className="text-[11px] font-bold font-title ml-1">Bait or Lure</p>
+                <div className="flex w-full flex-col gap-0.5">
+                    <p className={labelClass}>Bait or Lure</p>
                     <DropdownSelect
                         fullWidth
                         name="bait_lure"
@@ -109,12 +117,12 @@ export default function FilterPopover({
                 </div>
 
                 {/* Row 4: Date range */}
-                <div className="flex w-full items-center gap-1 border-1 border-slate-300 rounded-md p-1">
-                    <div className="flex flex-col w-full">
-                        <p className="text-[11px] font-bold font-title ml-1">From:</p>
+                <div className={rangeBoxClass}>
+                    <div className="flex min-w-0 flex-col gap-0.5">
+                        <p className={labelClass}>From:</p>
                         <input
                             type="date"
-                            className="min-w-0 h-6 flex-1 text-xs border-slate-300 border-1 hover:bg-gray-100 rounded-sm"
+                            className={rangeInputClass}
                             value={filters.date_start_select ?? ""}
                             onChange={(e) => setFilters((prev) => ({
                                 ...prev,
@@ -122,12 +130,11 @@ export default function FilterPopover({
                             }))}
                         />
                     </div>
-                    <p className="text-md">:</p>
-                    <div className="flex flex-col w-full">
-                        <p className="text-[11px] font-bold font-title ml-1">To:</p>
+                    <div className="flex min-w-0 flex-col gap-0.5">
+                        <p className={labelClass}>To:</p>
                         <input
                             type="date"
-                            className="min-w-0 h-6 flex-1 text-xs border-slate-300 border-1 hover:bg-gray-100 rounded-sm"
+                            className={rangeInputClass}
                             value={filters.date_end_select ?? ""}
                             onChange={(e) => setFilters((prev) => ({
                                 ...prev,
@@ -138,12 +145,12 @@ export default function FilterPopover({
                 </div>
 
                 {/* Row 5: Time range */}
-                <div className="flex w-full items-center gap-1 border-1 border-slate-300 rounded-md p-1">
-                    <div className="flex flex-col w-full">
-                        <p className="text-[11px] font-bold font-title ml-1">From:</p>
+                <div className={rangeBoxClass}>
+                    <div className="flex min-w-0 flex-col gap-0.5">
+                        <p className={labelClass}>From:</p>
                         <input
                             type="time"
-                            className="min-w-0 h-6 flex-1 text-xs border-slate-300 border-1 hover:bg-gray-100 rounded-sm"
+                            className={rangeInputClass}
                             value={filters.time_start_select ?? ""}
                             onChange={(e) => setFilters((prev) => ({
                                 ...prev,
@@ -151,12 +158,11 @@ export default function FilterPopover({
                             }))}
                         />
                     </div>
-                    <p className="text-md">:</p>
-                    <div className="flex flex-col w-full">
-                        <p className="text-[11px] font-bold font-title ml-1">To:</p>
+                    <div className="flex min-w-0 flex-col gap-0.5">
+                        <p className={labelClass}>To:</p>
                         <input
                             type="time"
-                            className="min-w-0 h-6 flex-1 text-xs border-slate-300 border-1 hover:bg-gray-100 rounded-sm"
+                            className={rangeInputClass}
                             value={filters.time_end_select ?? ""}
                             onChange={(e) => setFilters((prev) => ({
                                 ...prev,
@@ -167,7 +173,7 @@ export default function FilterPopover({
                 </div>
 
                 {/* Row 6: Submit */}
-                <div className="flex justify-center">
+                <div className="flex justify-center pt-1">
                     <Button
                         onClick={() => {
                             const searches = searchInput
