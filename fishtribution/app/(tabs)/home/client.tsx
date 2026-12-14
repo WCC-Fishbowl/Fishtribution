@@ -5,11 +5,12 @@ import { CatchTile } from '@/components/CatchCard';
 import { useRouter } from 'next/navigation';
 import { ArrowLeftIcon, MagnifyingGlassIcon, PlusIcon } from '@heroicons/react/24/outline';
 import { CatchWithRelations, CatchWithRelationsSearch, defaultCatchWithRelationsSearch } from '@/types/CatchWithRelations';
-import { searchCatches } from '@/actions/catch';
+import { removeCatch, searchCatches } from '@/actions/catch';
 import { useLocationStore } from '@/stores/LocationStore';
 import FilterPopover from '@/components/FilterPopover';
 import { Point } from 'geojson';
 import Button from '@/components/Button';
+import DeletePopover from '@/components/DeletePopover';
 
 export type FeedType = "User" | "Local" | "Global";
 
@@ -47,6 +48,9 @@ export default function HomeClient({ catchesParam }: HomeClientProps) {
   const [hasMore, setHasMore] = useState(true);
   const [userLoc, setUserLoc] = useState<Point | null>(null);
   const { filters, setFilters, search } = useSearchCatches();
+  const [showDelete, setShowDelete] = useState(false);
+  const [deleteId, setDeleteId] = useState<string | null>(null);
+  const deleteRef = useRef<HTMLDivElement>(null);
   const router = useRouter();
   const bottom = useRef<HTMLDivElement>(null);
   const requestId = useRef(0);
@@ -197,6 +201,10 @@ export default function HomeClient({ catchesParam }: HomeClientProps) {
                 catchRecord={catchRecord}
                 showUser={selectedFeed !== 'User'}
                 imagePosition="top"
+                onDelete={() => {
+                  setDeleteId(catchRecord.catchRecord.catch_id);
+                  setShowDelete(true);
+                }}
                 onClick={() => router.push(`/catch/${catchRecord.catchRecord.catch_id}`)}
               />
             ))}
@@ -204,7 +212,25 @@ export default function HomeClient({ catchesParam }: HomeClientProps) {
         )}
       </div>
       <div ref={bottom} />
+      {showDelete && (
+        <DeletePopover
+          isOpen={showDelete}
+          onClose={() => setShowDelete(false)}
+          onDelete={async () => {
+            if (deleteId)
+              await removeCatch(deleteId);
+            setIsLoading(true);
+            try {
+              setSelectedFeed("User");
+              setFilters(prev => ({ ...prev, offset: 0 }));
+              const results = await search("User", userLoc, !!catchesParam);
+              setCatches(results);
+            } finally {
+              setIsLoading(false);
+            }
+          }}
+        />
+      )}
     </div>
   )
 }
-

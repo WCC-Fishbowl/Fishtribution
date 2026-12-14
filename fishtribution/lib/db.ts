@@ -394,6 +394,15 @@ export async function submitCatch(session: Session, submission: Catch,) {
   return data[0];
 }
 
+export async function deleteCatch(session: Session, catchId: string) {
+  await sql`
+    UPDATE catches
+    SET deleted_at = NOW()
+    WHERE catch_id = ${catchId}
+    AND user_id = ${session.user.id};
+  `;
+}
+
 export async function uploadTaxonImage(
   session: Session,
   taxonId: string,
