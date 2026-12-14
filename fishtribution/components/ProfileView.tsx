@@ -1,10 +1,14 @@
+'use client'
+
 import Link from 'next/link'
 import {
     Bars3Icon,
-    Cog8ToothIcon,
     MapPinIcon,
     PencilSquareIcon,
+    ArrowRightStartOnRectangleIcon
 } from '@heroicons/react/24/outline'
+import ConfirmPopover from '@/components/ConfirmPopover'
+
 
 export type Profile = {
     username: string
@@ -17,6 +21,10 @@ export type Profile = {
 }
 
 export default function ProfileView({ profile }: { profile: Profile }) {
+    const logout = async () => {
+        window.location.replace('/auth/sign-out')
+    }
+
     const cards = [
         { 
             id: 1, 
@@ -29,12 +37,14 @@ export default function ProfileView({ profile }: { profile: Profile }) {
     return (
         <div className="mx-auto flex w-full max-w-lg flex-col p-4 pb-24 font-sans">
             {/* Header */}
-            <header className="grid grid-cols-[1fr_auto_1fr] items-center">
+            <header className="grid grid-cols-[1fr_auto_1fr] items-center justify-between">
                 <div />
                 <h1 className="justify-self-center font-title text-2xl font-bold text-black">My Profile</h1>
-                <Link href="/settings" aria-label="Settings" className="justify-self-end p-2.5">
-                    <Cog8ToothIcon className="h-6 w-6 text-sky-950" />
-                </Link>
+                <div className="justify-self-end">
+                    <ConfirmPopover title = "Are you sure you want to log out?" confirmText='Logout' cancelText='Nevermind' description='' onConfirm={logout}>
+                            <ArrowRightStartOnRectangleIcon className="h-6 w-6 text-red-500 hover:text-red-200" />
+                    </ConfirmPopover>
+                </div>
             </header>
 
             <div className="my-2 border-b border-zinc-200" />
@@ -65,11 +75,15 @@ export default function ProfileView({ profile }: { profile: Profile }) {
                         </p>
                     </div>
                 </div>
+
+                <div className="flex items-center basis-3/12 flex-col">
+
+                </div>
             </section>
             
             {/* TODO style this */}
             <section className="flex">
-                {profile.description ?? "Lorem ipsum dolor set amet..."}
+                {profile.description ?? ""}
             </section>
 
             {/* Cards */}
