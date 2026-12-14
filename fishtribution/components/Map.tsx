@@ -44,6 +44,7 @@ export default function FishCatchMap({
   const ZOOM_STEP = 3; // re-rank when zoom changes by this many levels
   const zoomBucketRef = useRef<number | null>(null);
   const colorsDirtyRef = useRef(true);
+  const rankingReadyRef = useRef(false);
   const [mapReady, setMapReady] = useState(false);
   const [heatmap, setHeatmap] = useState(false);
   const [species, setSpecies] = useState<Species[]>([]);
@@ -114,9 +115,9 @@ export default function FishCatchMap({
         source: "fish",
         "source-layer": "fish",
         paint: {
-          "circle-color": "#f25c32",
+          "circle-color": OTHER_COLOR,
           "circle-radius": ["interpolate", ["linear"], ["zoom"], 7, 3, 12, 6, 16, 10],
-          "circle-opacity": 0.85,
+          "circle-opacity": 0.0,
           "circle-stroke-color": "#ffffff",
           "circle-stroke-width": 1,
         },
@@ -128,14 +129,15 @@ export default function FishCatchMap({
         "source-layer": "fish",
         layout: { visibility: "none" },
         paint: {
-          "heatmap-radius": ["interpolate", ["linear"], ["zoom"], 7, 10, 15, 26],
+          "heatmap-radius": ["interpolate", ["linear"], ["zoom"], 4, 8, 12, 16],
+          "heatmap-intensity": 0.35,
           "heatmap-opacity": 0.8,
           "heatmap-color": ["interpolate", ["linear"], ["heatmap-density"],
             0,    "rgba(0,0,0,0)",
-            0.05, "rgba(26,152,80,0.25)",
-            0.25,  "rgba(166,217,106,0.5)",
-            0.5, "rgba(255,255,191,0.75)",
-            0.8,  "rgba(253,174,97,0.875)",
+            0.1, "rgba(26,152,80,0.25)",
+            0.3,  "rgba(166,217,106,0.5)",
+            0.6, "rgba(255,255,191,0.75)",
+            0.9,  "rgba(253,174,97,0.875)",
             1,    "rgba(215,48,39,1)",
           ] satisfies mapboxgl.ExpressionSpecification,
         },
@@ -152,7 +154,10 @@ export default function FishCatchMap({
           const id = String(f.properties?.taxon_id ?? "");
           if (id) counts.set(id, (counts.get(id) ?? 0) + 1);
         }
-        setRankedIds([...counts.entries()].sort((a, b) => b[1] - a[1]).map(([id]) => id));
+        if (counts.size > 0) {
+          setRankedIds([...counts.entries()].sort((a, b) => b[1] - a[1]).map(([id]) => id));
+          rankingReadyRef.current = true;
+        }
       });
 
       map.on("mouseenter", "fish", () => { map.getCanvas().style.cursor = "pointer"; });
@@ -204,7 +209,16 @@ export default function FishCatchMap({
     if (!mapReady) return;
     const map = mapRef.current;
     if (!map?.getLayer("fish-heatmap")) return;
-    map.setPaintProperty("fish", "circle-color", rankedPaint(rankedIds));
+    
+    const paintOpacity = rankingReadyRef.current
+      ? 0.85
+      : 0.0;
+    const paintColor = rankingReadyRef.current
+      ? rankedPaint(rankedIds)
+      : OTHER_COLOR;
+
+    map.setPaintProperty("fish", "circle-opacity", paintOpacity)
+    map.setPaintProperty("fish", "circle-color", paintColor);
     map.setLayoutProperty("fish", "visibility", heatmap ? "none" : "visible");
     map.setLayoutProperty("fish-heatmap", "visibility", heatmap ? "visible" : "none");
   }, [heatmap, mapReady, rankedIds]);
