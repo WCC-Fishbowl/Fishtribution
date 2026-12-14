@@ -129,9 +129,15 @@ export default function FishCatchMap({
         layout: { visibility: "none" },
         paint: {
           "heatmap-radius": ["interpolate", ["linear"], ["zoom"], 7, 10, 15, 26],
-          "heatmap-opacity": 0.75,
+          "heatmap-opacity": 0.8,
           "heatmap-color": ["interpolate", ["linear"], ["heatmap-density"],
-            0, "rgba(255,255,255,0)", 0.3, "#0f766e", 1, "#8c172b"],
+            0,    "rgba(0,0,0,0)",
+            0.05, "rgba(26,152,80,0.25)",
+            0.25,  "rgba(166,217,106,0.5)",
+            0.5, "rgba(255,255,191,0.75)",
+            0.8,  "rgba(253,174,97,0.875)",
+            1,    "rgba(215,48,39,1)",
+          ] satisfies mapboxgl.ExpressionSpecification,
         },
       });
       
