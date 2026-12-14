@@ -7,6 +7,7 @@ import {
     Cog8ToothIcon,
     MapPinIcon,
     PencilSquareIcon,
+    ArrowRightStartOnRectangleIcon
 } from '@heroicons/react/24/outline'
 import ConfirmPopover from '@/components/ConfirmPopover'
 
@@ -52,9 +53,9 @@ export default function ProfileView({ profile }: { profile: Profile }) {
                     <Bars3Icon className="h-6 w-6 text-sky-950" />
                 </button>
                 <h1 className="font-title text-2xl font-bold text-black">My Profile</h1>
-                <Link href="/settings" aria-label="Settings" className="p-2.5">
-                    <Cog8ToothIcon className="h-6 w-6 text-sky-950" />
-                </Link>
+                <ConfirmPopover title = "Are you sure you want to log out?" confirmText='Logout' cancelText='Nevermind' description='' onConfirm={logout}>
+                        <ArrowRightStartOnRectangleIcon className="h-6 w-6 text-red-500 hover:text-red-200" />
+                </ConfirmPopover>
             </header>
 
             <div className="my-2 border-b border-zinc-200" />
@@ -94,9 +95,7 @@ export default function ProfileView({ profile }: { profile: Profile }) {
                 </div>
 
                 <div className="flex items-center basis-3/12 flex-col">
-                    <ConfirmPopover title = "Are you sure you want to log out?" confirmText='Logout' cancelText='Nevermind' description='' onConfirm={logout}>
-                        <button className='self-center text-red-500 py-1 px-2 border border-blue-500 hover:bg-red-600 bg-transparent hover:text-white rounded'>Logout</button>
-                    </ConfirmPopover>
+
                 </div>
             </section>
             

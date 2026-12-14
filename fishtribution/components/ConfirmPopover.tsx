@@ -65,7 +65,7 @@ export default function ConfirmPopover({
         <div
           role="dialog"
           aria-modal="false"
-          className="absolute right-0 bottom-full z-50 mb-2 w-64 origin-bottom-right rounded-lg border border-zinc-200 bg-white p-3.5 shadow-lg dark:border-zinc-800 dark:bg-zinc-950"
+          className="absolute right-0 top-full z-50 mt-2 w-64 origin-top-right rounded-lg border border-zinc-200 bg-white p-3.5 shadow-lg dark:border-zinc-800 dark:bg-zinc-950"
         >
           <p className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
             {title}
