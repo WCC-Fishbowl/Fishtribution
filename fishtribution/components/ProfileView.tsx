@@ -37,14 +37,14 @@ export default function ProfileView({ profile }: { profile: Profile }) {
     return (
         <div className="mx-auto flex w-full max-w-lg flex-col p-4 pb-24 font-sans">
             {/* Header */}
-            <header className="flex items-center justify-between">
-                <button aria-label="Menu" className="p-2.5">
-                    <Bars3Icon className="h-6 w-6 text-sky-950" />
-                </button>
-                <h1 className="font-title text-2xl font-bold text-black">My Profile</h1>
-                <ConfirmPopover title = "Are you sure you want to log out?" confirmText='Logout' cancelText='Nevermind' description='' onConfirm={logout}>
-                        <ArrowRightStartOnRectangleIcon className="h-6 w-6 text-red-500 hover:text-red-200" />
-                </ConfirmPopover>
+            <header className="grid grid-cols-[1fr_auto_1fr] items-center justify-between">
+                <div />
+                <h1 className="justify-self-center font-title text-2xl font-bold text-black">My Profile</h1>
+                <div className="justify-self-end">
+                    <ConfirmPopover title = "Are you sure you want to log out?" confirmText='Logout' cancelText='Nevermind' description='' onConfirm={logout}>
+                            <ArrowRightStartOnRectangleIcon className="h-6 w-6 text-red-500 hover:text-red-200" />
+                    </ConfirmPopover>
+                </div>
             </header>
 
             <div className="my-2 border-b border-zinc-200" />
