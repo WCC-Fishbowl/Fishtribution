@@ -19,9 +19,12 @@ import { Point } from 'geojson';
 import MapSelectPopover from '@/components/MapSelectPopover';
 import { Catch } from '@/types/Catch';
 import { createCatch } from '@/actions/catch';
+import * as Units from '@/types/Units';
+
 
 type LogCatchClientProps = {
     user_id: string;
+    preferredUnits: Units.UnitSettings
 }
 
 type LoadStatus = 'loading' | 'ready' | 'error'
@@ -31,7 +34,7 @@ type ClassificationResult = {
     probability: number;
 }
 
-export default function LogCatchClient({ user_id }: LogCatchClientProps) {
+export default function LogCatchClient({ user_id, preferredUnits }: LogCatchClientProps) {
     const router = useRouter();
 
     const [mapSelectPopoverOpen, setMapSelectPopoverOpen] = useState(false);
@@ -187,13 +190,15 @@ export default function LogCatchClient({ user_id }: LogCatchClientProps) {
                             
                 // Only allow submission if not in AI error state (fish not in database)
                 if (!hasAiError && selectedTaxon && caughtAt) {
+
+
                     const submission: Catch = {
                         catch_id: crypto.randomUUID(),
                         taxon_id: selectedTaxon.taxon_id,
                         user_id: user_id,
                         pos: selectedLocation,
-                        length_cm: length,
-                        weight_kg: weight,
+                        length_cm: length ? Units.toMetric(length, preferredUnits.len) : null,
+                        weight_kg: weight ? Units.toMetric(weight, preferredUnits.weight) : null,
                         bait_or_lure: baitOrLure,
                         notes: notes,
                         caught_at: new Date(caughtAt),
@@ -406,9 +411,9 @@ export default function LogCatchClient({ user_id }: LogCatchClientProps) {
                             name="length"
                             fullWidth
                             className="mb-2"
-                            unit="length"
+                            unit={preferredUnits.len}
                             step="tenths"
-                            value={length ? length : undefined}
+                            value={length ? length : ''}
                             onChange={(e) => setLength(e.target.value ? parseFloat(e.target.value) : null)}
                         />
                     </div>
@@ -429,9 +434,9 @@ export default function LogCatchClient({ user_id }: LogCatchClientProps) {
                             name="weight"
                             fullWidth
                             className="mb-2"
-                            unit="weight"
+                            unit={preferredUnits.weight}
                             step="hundredths"
-                            value={weight ? weight : undefined}
+                            value={weight ? weight : ''}
                             onChange={(e) => setWeight(e.target.value ? parseFloat(e.target.value) : null)}
                         />
                     </div>

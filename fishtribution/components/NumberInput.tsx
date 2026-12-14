@@ -1,4 +1,5 @@
 import React from 'react';
+import * as Units from '@/types/Units'
 
 const SIZES = {
   sm: 'py-1.5 text-xs rounded-lg',
@@ -13,16 +14,10 @@ const STEPS = {
   hundredths: '0.01',
 };
 
-const UNITS = {
-  //Add support for imperial units when settings are implemented
-  length: 'cm',
-  weight: 'kg'
-};
-
 interface NumberInputProps extends Omit<React.InputHTMLAttributes<HTMLInputElement>, 'size'> {
   size?: keyof typeof SIZES,
   step?: keyof typeof STEPS,
-  unit?: keyof typeof UNITS,
+  unit?: Units.LengthUnit | Units.WeightUnit,
   fullWidth?: boolean;
   icon?: React.ReactNode;
 }
@@ -30,7 +25,7 @@ interface NumberInputProps extends Omit<React.InputHTMLAttributes<HTMLInputEleme
 export default function NumberInput({
   size = 'md',
   step = 'tenths',
-  unit = 'length',
+  unit = 'kg',
   fullWidth = false,
   className = '',
   icon,
@@ -61,7 +56,7 @@ export default function NumberInput({
         placeholder={step === 'halves' || step === 'tenths' ? '-.-' : '-.--'}
         className={combinedClasses} {...props}
       />
-      <span className="text-right whitespace-nowrap font-title text font-medium">{UNITS[unit]}</span>
+      <span className="text-right whitespace-nowrap font-title text font-medium">{unit}</span>
     </div>
   );
 }
