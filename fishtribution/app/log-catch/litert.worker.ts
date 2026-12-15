@@ -33,9 +33,14 @@ self.onmessage = async (e: MessageEvent<InMsg>) => {
   const msg = e.data;
   try {
     if (msg.type === 'init') {
-      await loadLiteRt(new URL('litert/litert_wasm_internal.js', self.location.origin).href);
+      await loadLiteRt(new URL('litert/', self.location.origin).href);
       console.warn("load ok")
-      model = await loadAndCompile(msg.modelUrl, { accelerator: 'wasm' });
+      try {
+        model = await loadAndCompile(msg.modelUrl, { accelerator: 'webgpu' });
+        
+      } catch (e) {
+        model = await loadAndCompile(msg.modelUrl, { accelerator: 'wasm' });
+      }
       self.postMessage({ type: 'ready' });
       return;
     }
